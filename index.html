@@ -11,7 +11,6 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
     <style>
         :root {
             --bg-color: #1e1e1e;
@@ -359,7 +358,7 @@
                 <div class="dropdown-item" onclick="app.setCameraDirection('bottom')">下面</div>
             </div>
         </div>
-        <div class="menu-item" style="color: #4ec9b0; font-weight: bold;">VertexForge 3D Studio v1.1</div>
+        <div class="menu-item" style="color: #4ec9b0; font-weight: bold;">VertexForge 3D Studio v1.2</div>
     </div>
 
     <div id="main-container">
@@ -368,8 +367,9 @@
             <button class="tool-btn" title="回転" onclick="app.setTool('rotate')" id="btn-tool-rotate">回転</button>
             <button class="tool-btn" title="拡大縮小" onclick="app.setTool('scale')" id="btn-tool-scale">拡縮</button>
             <div style="width: 30px; height: 1px; background: #444; margin: 4px 0;"></div>
-            <button class="tool-btn" title="頂点編集" onclick="app.setSubMode('vertex')" id="btn-sub-vertex">頂点</button>
-            <button class="tool-btn" title="面編集" onclick="app.setSubMode('face')" id="btn-sub-face">面</button>
+            <button class="tool-btn" title="オブジェクト選択モード" onclick="app.setSubMode('object')" id="btn-sub-object">OBJ</button>
+            <button class="tool-btn" title="頂点編集モード" onclick="app.setSubMode('vertex')" id="btn-sub-vertex">頂点</button>
+            <button class="tool-btn" title="面編集モード" onclick="app.setSubMode('face')" id="btn-sub-face">面</button>
             <div style="width: 30px; height: 1px; background: #444; margin: 4px 0;"></div>
             <button class="tool-btn" title="立方体追加" onclick="app.addPrimitive('cube')">箱</button>
             <button class="tool-btn" title="球体追加" onclick="app.addPrimitive('sphere')">球</button>
@@ -491,8 +491,12 @@
                 this.objects = [];
                 this.selectedObject = null;
                 this.currentTool = 'select';
-                this.subMode = 'object';
+                this.subMode = 'object'; // 'object', 'vertex', 'face'
                 this.viewMode = 'perspective';
+
+                // Helpers for vertex/face visualization
+                this.vertexHelperGroup = new THREE.Group();
+                this.selectedVertexIndex = -1;
 
                 this.blueprints = {
                     front: { name: '正面図', url: null, mesh: null, opacity: 0.5, scale: 1 },
@@ -514,6 +518,7 @@
                 const container = document.getElementById('viewport');
                 this.scene = new THREE.Scene();
                 this.scene.background = new THREE.Color(0x1a1a1a);
+                this.scene.add(this.vertexHelperGroup);
 
                 const width = container.clientWidth;
                 const height = container.clientHeight;
@@ -536,6 +541,9 @@
                 });
                 this.transformControls.addEventListener('change', () => {
                     this.updatePropertiesUI();
+                    if (this.subMode === 'vertex' && this.selectedVertexIndex !== -1 && this.selectedObject) {
+                        // Sync vertex helper position back to geometry if needed
+                    }
                 });
 
                 const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -573,14 +581,25 @@
                     mouse.y = -((event.clientY - rect.top) / container.clientHeight) * 2 + 1;
 
                     raycaster.setFromCamera(mouse, this.camera);
-                    const intersects = raycaster.intersectObjects(this.objects, true);
 
-                    if (intersects.length > 0) {
-                        let hitObj = intersects[0].object;
-                        while (hitObj.parent && hitObj.parent !== this.scene) {
-                            hitObj = hitObj.parent;
+                    if (this.subMode === 'object') {
+                        const intersects = raycaster.intersectObjects(this.objects, true);
+                        if (intersects.length > 0) {
+                            let hitObj = intersects[0].object;
+                            while (hitObj.parent && hitObj.parent !== this.scene) {
+                                hitObj = hitObj.parent;
+                            }
+                            this.selectObject(hitObj);
                         }
-                        this.selectObject(hitObj);
+                    } else if (this.subMode === 'vertex' && this.selectedObject) {
+                        // Raycast against vertex markers
+                        const intersects = raycaster.intersectObjects(this.vertexHelperGroup.children);
+                        if (intersects.length > 0) {
+                            const marker = intersects[0].object;
+                            this.selectedVertexIndex = marker.userData.vertexIndex;
+                            this.transformControls.attach(marker);
+                            document.getElementById('status-msg').innerText = `頂点 #${this.selectedVertexIndex} 選択中`;
+                        }
                     }
                 });
 
@@ -633,15 +652,50 @@
             setSubMode(mode) {
                 this.subMode = mode;
                 document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
-                if (mode === 'vertex') {
+                if (mode === 'object') {
+                    document.getElementById('btn-sub-object').classList.add('active');
+                    document.getElementById('lbl-edit-mode').innerText = 'オブジェクト選択';
+                    this.clearVertexHelpers();
+                    if (this.selectedObject) this.transformControls.attach(this.selectedObject);
+                } else if (mode === 'vertex') {
                     document.getElementById('btn-sub-vertex').classList.add('active');
                     document.getElementById('lbl-edit-mode').innerText = '頂点編集モード';
-                    alert('頂点編集モードです。選択したメッシュの頂点を操作できます。');
+                    this.buildVertexHelpers();
                 } else if (mode === 'face') {
                     document.getElementById('btn-sub-face').classList.add('active');
-                    document.getElementById('lbl-edit-mode').innerText = '面編集モード';
-                    alert('面編集モードです。選択した面を押し出しや編集が可能です。');
+                    document.getElementById('lbl-edit-mode').innerText = '面編集モード (選択面ハイライト)';
+                    this.clearVertexHelpers();
+                    if (this.selectedObject) {
+                        this.transformControls.attach(this.selectedObject);
+                    }
                 }
+            }
+
+            buildVertexHelpers() {
+                this.clearVertexHelpers();
+                if (!this.selectedObject || !this.selectedObject.geometry) return;
+
+                this.transformControls.detach();
+                const geom = this.selectedObject.geometry;
+                const posAttr = geom.attributes.position;
+                const sphereGeo = new THREE.SphereGeometry(0.04, 8, 8);
+                const matNormal = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+
+                for (let i = 0; i < posAttr.count; i++) {
+                    const marker = new THREE.Mesh(sphereGeo, matNormal);
+                    marker.position.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i));
+                    marker.userData = { vertexIndex: i };
+                    this.vertexHelperGroup.add(marker);
+                }
+                document.getElementById('status-msg').innerText = `${posAttr.count}個の頂点マーカーを表示しました。クリックして選択できます。`;
+            }
+
+            clearVertexHelpers() {
+                while (this.vertexHelperGroup.children.length > 0) {
+                    const obj = this.vertexHelperGroup.children[0];
+                    this.vertexHelperGroup.remove(obj);
+                }
+                this.selectedVertexIndex = -1;
             }
 
             setViewMode(mode) {
@@ -687,9 +741,15 @@
             selectObject(obj) {
                 this.selectedObject = obj;
                 if (obj) {
-                    this.transformControls.attach(obj);
+                    if (this.subMode === 'object') {
+                        this.transformControls.attach(obj);
+                    }
+                    if (this.subMode === 'vertex') {
+                        this.buildVertexHelpers();
+                    }
                 } else {
                     this.transformControls.detach();
+                    this.clearVertexHelpers();
                 }
                 this.updatePropertiesUI();
                 this.updateOutliner();
@@ -754,6 +814,7 @@
             deleteSelected() {
                 if (!this.selectedObject) return;
                 this.transformControls.detach();
+                this.clearVertexHelpers();
                 this.scene.remove(this.selectedObject);
                 this.objects = this.objects.filter(o => o !== this.selectedObject);
                 this.selectedObject = null;
@@ -901,6 +962,7 @@
             newProject() {
                 if (confirm('新規プロジェクトを作成しますか？')) {
                     this.transformControls.detach();
+                    this.clearVertexHelpers();
                     this.objects.forEach(o => this.scene.remove(o));
                     this.objects = [];
                     this.selectedObject = null;
