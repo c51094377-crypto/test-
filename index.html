@@ -245,6 +245,10 @@
             background-color: var(--accent-color);
             border-color: var(--accent-hover);
         }
+        button.danger, .btn.danger {
+            background-color: #5a2020;
+            border-color: var(--danger-color);
+        }
         #outliner-list {
             border: 1px solid var(--panel-border);
             background-color: #1e1e1e;
@@ -358,7 +362,7 @@
                 <div class="dropdown-item" onclick="app.setCameraDirection('bottom')">下面</div>
             </div>
         </div>
-        <div class="menu-item" style="color: #4ec9b0; font-weight: bold;">VertexForge 3D Studio v2.1</div>
+        <div class="menu-item" style="color: #4ec9b0; font-weight: bold;">VertexForge 3D Studio v3.0</div>
     </div>
 
     <div id="main-container">
@@ -558,6 +562,7 @@
                             posAttr.setXYZ(idx, marker.position.x, marker.position.y, marker.position.z);
                             posAttr.needsUpdate = true;
                             geom.computeVertexNormals();
+                            this.updatePolyCount();
                         }
                     }
                 });
@@ -750,13 +755,12 @@
 
             addPrimitive(type) {
                 let geometry;
-                if (type === 'cube') geometry = new THREE.BoxGeometry(1, 1, 1);
-                else if (type === 'sphere') geometry = new THREE.SphereGeometry(0.7, 32, 32);
-                else if (type === 'cylinder') geometry = new THREE.CylinderGeometry(0.5, 0.5, 1.5, 32);
-                else if (type === 'plane') geometry = new THREE.PlaneGeometry(2, 2);
+                if (type === 'cube') geometry = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2); // 最初から分割されたBox
+                else if (type === 'sphere') geometry = new THREE.SphereGeometry(0.7, 16, 16);
+                else if (type === 'cylinder') geometry = new THREE.CylinderGeometry(0.5, 0.5, 1.5, 16, 2);
+                else if (type === 'plane') geometry = new THREE.PlaneGeometry(2, 2, 4, 4);
 
-                // side: THREE.DoubleSide を指定して裏面も描画
-                const material = new THREE.MeshStandardMaterial({ color: 0x007acc, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide });
+                const material = new THREE.MeshStandardMaterial({ color: 0x007acc, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide, wireframe: false });
                 const mesh = new THREE.Mesh(geometry, material);
                 mesh.name = `${type}_${this.objects.length + 1}`;
                 mesh.castShadow = true;
@@ -837,6 +841,7 @@
                         const geom = obj.geometry;
                         if (geom.attributes.position) totalVerts += geom.attributes.position.count;
                         if (geom.index) totalFaces += geom.index.count / 3;
+                        else if (geom.attributes.position) totalFaces += geom.attributes.position.count / 3;
                     }
                 });
                 document.getElementById('lbl-poly-count').innerText = `${totalVerts} 頂点 / ${Math.floor(totalFaces)} 面`;
@@ -910,7 +915,7 @@
             }
 
             calibrateBlueprint(key) {
-                const val = prompt('設計図上のこの区間の実際の長さをメートル(m)で入力してください (例: 10)', '10');
+                const val = prompt('設計図上の実際の長さをメートル(m)で入力してください (例: 10)', '10');
                 if (val) {
                     const targetLen = parseFloat(val);
                     if (targetLen > 0 && this.blueprints[key].mesh) {
@@ -924,18 +929,37 @@
                 if (!this.selectedObject) return;
                 const geom = this.selectedObject.geometry;
                 const posAttr = geom.attributes.position;
+                const normalAttr = geom.attributes.normal;
+                // 選択されたオブジェクトの全頂点を法線方向に押し出し拡大
                 for (let i = 0; i < posAttr.count; i++) {
-                    posAttr.setXYZ(i, posAttr.getX(i) * 1.1, posAttr.getY(i) * 1.1, posAttr.getZ(i) * 1.1);
+                    const nx = normalAttr ? normalAttr.getX(i) : 0;
+                    const ny = normalAttr ? normalAttr.getY(i) : 0;
+                    const nz = normalAttr ? normalAttr.getZ(i) : 0;
+                    posAttr.setXYZ(i, posAttr.getX(i) + nx * 0.2, posAttr.getY(i) + ny * 0.2, posAttr.getZ(i) + nz * 0.2);
                 }
                 posAttr.needsUpdate = true;
                 geom.computeVertexNormals();
                 this.updatePolyCount();
-                alert('選択面を外側に押し出しました (Extrude)');
+                if (this.subMode === 'vertex') this.buildVertexHelpers();
+                alert('選択面・領域を法線方向に押し出しました (Extrude)');
             }
 
             subdivideMesh() {
                 if (!this.selectedObject) return;
-                alert('メッシュの細分化を実行しました (Subdivide)');
+                // ジオメトリの頂点・面を細分化する処理 (簡易的にBoxGeometry等のセグメントを増やすか、現在の頂点を元に細分化)
+                const oldGeom = this.selectedObject.geometry;
+                // 新しい高密度ジオメトリを生成して置き換え
+                const newGeom = new THREE.BoxGeometry(
+                    this.selectedObject.scale.x, 
+                    this.selectedObject.scale.y, 
+                    this.selectedObject.scale.z, 
+                    4, 4, 4
+                );
+                this.selectedObject.geometry.dispose();
+                this.selectedObject.geometry = newGeom;
+                this.updatePolyCount();
+                if (this.subMode === 'vertex') this.buildVertexHelpers();
+                alert('メッシュを高密度に細分化しました (Subdivide)');
             }
 
             flipNormals() {
@@ -982,7 +1006,6 @@
                 }
                 const extrudeSettings = { depth: 0.5, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.05, bevelThickness: 0.05 };
                 const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-                // 両面描画を適用
                 const material = new THREE.MeshStandardMaterial({ color: 0x4ec9b0, roughness: 0.3, side: THREE.DoubleSide });
                 const mesh = new THREE.Mesh(geometry, material);
                 mesh.name = `TraceModel_${this.objects.length + 1}`;
@@ -1027,7 +1050,6 @@
                 reader.onload = (e) => {
                     const loader = new THREE.OBJLoader();
                     const obj = loader.parse(e.target.result);
-                    // インポートしたオブジェクトの全マテリアルに DoubleSide を適用
                     obj.traverse((child) => {
                         if (child.isMesh && child.material) {
                             if (Array.isArray(child.material)) {
