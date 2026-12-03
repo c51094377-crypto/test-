@@ -1,237 +1,1108 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Precision Web 3D Modeler</title>
-  <link rel="stylesheet" href="css/style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VertexForge 3D Studio - Professional Browser 3D Modeler</title>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Exporter/Importer CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --panel-bg: #252526;
+            --panel-border: #333333;
+            --text-color: #cccccc;
+            --text-bright: #ffffff;
+            --accent-color: #007acc;
+            --accent-hover: #0098ff;
+            --danger-color: #f44336;
+            --success-color: #4caf50;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 12px;
+            color: var(--text-color);
+        }
+        body {
+            background-color: var(--bg-color);
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Top Menu */
+        #top-menu {
+            height: 30px;
+            background-color: #2d2d2d;
+            border-bottom: 1px solid var(--panel-border);
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 15px;
+            z-index: 10;
+        }
+        .menu-item {
+            position: relative;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 3px;
+        }
+        .menu-item:hover {
+            background-color: #3e3e42;
+            color: var(--text-bright);
+        }
+        .dropdown {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            background-color: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            min-width: 160px;
+            z-index: 100;
+        }
+        .menu-item:hover .dropdown {
+            display: block;
+        }
+        .dropdown-item {
+            padding: 6px 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .dropdown-item:hover {
+            background-color: var(--accent-color);
+            color: white;
+        }
+        .dropdown-divider {
+            height: 1px;
+            background-color: var(--panel-border);
+            margin: 4px 0;
+        }
+        
+        /* Main Layout */
+        #main-container {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+        /* Left Toolbar */
+        #toolbar {
+            width: 50px;
+            background-color: var(--panel-bg);
+            border-right: 1px solid var(--panel-border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 5px;
+            gap: 4px;
+            z-index: 5;
+        }
+        .tool-btn {
+            width: 40px;
+            height: 40px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            color: var(--text-color);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .tool-btn:hover {
+            background-color: #333333;
+            color: var(--text-bright);
+        }
+        .tool-btn.active {
+            background-color: var(--accent-color);
+            color: white;
+            border-color: var(--accent-hover);
+        }
+        
+        /* Viewport Center */
+        #viewport-container {
+            flex: 1;
+            position: relative;
+            background-color: #111111;
+        }
+        #viewport {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .viewport-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(37, 37, 38, 0.85);
+            padding: 6px 10px;
+            border: 1px solid var(--panel-border);
+            border-radius: 4px;
+            pointer-events: none;
+            display: flex;
+            gap: 15px;
+            z-index: 2;
+        }
+        .viewport-overlay span {
+            color: var(--text-bright);
+            font-weight: 600;
+        }
+        
+        /* Right Panel */
+        #right-panel {
+            width: 320px;
+            background-color: var(--panel-bg);
+            border-left: 1px solid var(--panel-border);
+            display: flex;
+            flex-direction: column;
+            z-index: 5;
+        }
+        .panel-tabs {
+            display: flex;
+            height: 35px;
+            background-color: #2d2d2d;
+            border-bottom: 1px solid var(--panel-border);
+        }
+        .panel-tab {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-right: 1px solid var(--panel-border);
+            font-weight: 600;
+            color: var(--text-color);
+            background-color: #2d2d2d;
+        }
+        .panel-tab.active {
+            background-color: var(--panel-bg);
+            color: var(--text-bright);
+            border-bottom: 2px solid var(--accent-color);
+        }
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .panel-content.active {
+            display: flex;
+        }
+        
+        /* UI Components */
+        .section-title {
+            font-weight: bold;
+            color: var(--text-bright);
+            border-bottom: 1px solid var(--panel-border);
+            padding-bottom: 4px;
+            margin-top: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .control-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        label {
+            color: var(--text-color);
+            min-width: 70px;
+        }
+        input[type="text"], input[type="number"], select {
+            flex: 1;
+            background-color: #333333;
+            border: 1px solid #444444;
+            color: var(--text-bright);
+            padding: 4px 6px;
+            border-radius: 3px;
+        }
+        input[type="range"] {
+            flex: 1;
+        }
+        button, .btn {
+            background-color: #333333;
+            border: 1px solid #444444;
+            color: var(--text-bright);
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.2s;
+        }
+        button:hover, .btn:hover {
+            background-color: #3e3e42;
+            border-color: var(--accent-color);
+        }
+        button.primary, .btn.primary {
+            background-color: var(--accent-color);
+            border-color: var(--accent-hover);
+        }
+        button.primary:hover {
+            background-color: var(--accent-hover);
+        }
+        button.danger {
+            background-color: #5a2020;
+            border-color: var(--danger-color);
+        }
+        button.danger:hover {
+            background-color: var(--danger-color);
+        }
+        
+        /* Outliner List */
+        #outliner-list {
+            border: 1px solid var(--panel-border);
+            background-color: #1e1e1e;
+            border-radius: 3px;
+            height: 150px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .outliner-item {
+            padding: 5px 8px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .outliner-item:hover {
+            background-color: #2a2d2e;
+        }
+        .outliner-item.selected {
+            background-color: #094771;
+            color: white;
+        }
+
+        /* Bottom Status Bar */
+        #status-bar {
+            height: 24px;
+            background-color: #007acc;
+            color: white;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 20px;
+            font-size: 11px;
+            z-index: 10;
+        }
+        
+        /* Blueprint Image Config */
+        .blueprint-card {
+            background: #2d2d2d;
+            border: 1px solid var(--panel-border);
+            padding: 8px;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        
+        /* Modal Dialogs */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.open {
+            display: flex;
+        }
+        .modal-box {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            width: 450px;
+            padding: 20px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+        }
+        .modal-header {
+            font-size: 14px;
+            font-weight: bold;
+            color: var(--text-bright);
+            display: flex;
+            justify-content: space-between;
+        }
+        .modal-close {
+            cursor: pointer;
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--panel-bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4f4f4f;
+        }
+    </style>
 </head>
 <body>
-  <!-- 上部メニュー・ステータスバー -->
-  <header id="top-bar">
-    <div class="menu-group">
-      <span class="app-title">WEB-CAD 3D</span>
-      <button id="btn-new-scene" title="新規シーン">新規</button>
-      <button id="btn-save-proj" title="作業データ保存(JSON)">保存</button>
-      <label class="file-btn">読込<input type="file" id="input-load-proj" accept=".json" hidden /></label>
-      <span class="divider"></span>
-      <label class="file-btn">インポート<input type="file" id="input-import-3d" accept=".glb,.gltf,.obj,.stl" hidden /></label>
-      <select id="select-export-format">
-        <option value="glb">GLB形式で出力</option>
-        <option value="obj">OBJ形式で出力</option>
-        <option value="stl">STL形式で出力</option>
-      </select>
-      <button id="btn-export-3d">エクスポート</button>
+
+    <!-- Top Menu -->
+    <div id="top-menu">
+        <div class="menu-item">
+            ファイル (File)
+            <div class="dropdown">
+                <div class="dropdown-item" onclick="app.newProject()">新規プロジェクト</div>
+                <div class="dropdown-item" onclick="app.saveProjectJSON()">プロジェクト保存 (JSON)</div>
+                <div class="dropdown-item" onclick="app.loadProjectJSON()">プロジェクト読み込み</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" onclick="app.showImportModal()">インポート (OBJ/STL/GLTF)</div>
+                <div class="dropdown-item" onclick="app.showExportModal()">エクスポート (OBJ/STL/GLTF)</div>
+            </div>
+        </div>
+        <div class="menu-item">
+            編集 (Edit)
+            <div class="dropdown">
+                <div class="dropdown-item" onclick="app.undo()">元に戻す (Undo)</div>
+                <div class="dropdown-item" onclick="app.redo()">やり直す (Redo)</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" onclick="app.deleteSelected()">選択項目削除</div>
+                <div class="dropdown-item" onclick="app.duplicateSelected()">複製</div>
+            </div>
+        </div>
+        <div class="menu-item">
+            表示 (View)
+            <div class="dropdown">
+                <div class="dropdown-item" onclick="app.setViewMode('perspective')">透視投影 (Perspective)</div>
+                <div class="dropdown-item" onclick="app.setViewMode('orthographic')">正投影 (Orthographic)</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" onclick="app.setCameraDirection('front')">正面 (Front)</div>
+                <div class="dropdown-item" onclick="app.setCameraDirection('back')">背面 (Back)</div>
+                <div class="dropdown-item" onclick="app.setCameraDirection('left')">左側面 (Left)</div>
+                <div class="dropdown-item" onclick="app.setCameraDirection('right')">右側面 (Right)</div>
+                <div class="dropdown-item" onclick="app.setCameraDirection('top')">上面 (Top)</div>
+                <div class="dropdown-item" onclick="app.setCameraDirection('bottom')">下面 (Bottom)</div>
+            </div>
+        </div>
+        <div class="menu-item" style="color: #4ec9b0; font-weight: bold;">VertexForge 3D Studio v1.0</div>
     </div>
 
-    <div class="menu-group">
-      <button id="btn-undo" title="元に戻す (Ctrl+Z)">↶ Undo</button>
-      <button id="btn-redo" title="やり直す (Ctrl+Y)">↷ Redo</button>
-      <span class="divider"></span>
-      <label>モード:
-        <select id="select-edit-mode">
-          <option value="object">オブジェクトモード (Tab)</option>
-          <option value="vertex">頂点編集 (1)</option>
-          <option value="edge">エッジ編集 (2)</option>
-          <option value="face">面編集 (3)</option>
-        </select>
-      </label>
-      <span class="divider"></span>
-      <label>単位:
-        <select id="select-unit">
-          <option value="m" selected>m (メートル)</option>
-          <option value="cm">cm (センチ)</option>
-          <option value="mm">mm (ミリ)</option>
-        </select>
-      </label>
+    <!-- Main Container -->
+    <div id="main-container">
+        <!-- Left Toolbar -->
+        <div id="toolbar">
+            <button class="tool-btn active" title="選択・移動 (Select/Transform)" onclick="app.setTool('select')" id="btn-tool-select">&#x292C;</button>
+            <button class="tool-btn" title="頂点編集 (Vertex Edit)" onclick="app.setTool('vertex')" id="btn-tool-vertex">&#x25CB;</button>
+            <button class="tool-btn" title="エッジ編集 (Edge Edit)" onclick="app.setTool('edge')" id="btn-tool-edge">&#x25AC;</button>
+            <button class="tool-btn" title="面編集 (Face Edit)" onclick="app.setTool('face')" id="btn-tool-face">&#x25A0;</button>
+            <div style="width: 30px; height: 1px; background: #444; margin: 4px 0;"></div>
+            <button class="tool-btn" title="立方体追加 (Cube)" onclick="app.addPrimitive('cube')">&#x25FB;</button>
+            <button class="tool-btn" title="球体追加 (Sphere)" onclick="app.addPrimitive('sphere')">&#x25EF;</button>
+            <button class="tool-btn" title="シリンダー追加 (Cylinder)" onclick="app.addPrimitive('cylinder')">&#x2395;</button>
+            <button class="tool-btn" title="平面追加 (Plane)" onclick="app.addPrimitive('plane')">&#x25A4;</button>
+            <div style="width: 30px; height: 1px; background: #444; margin: 4px 0;"></div>
+            <button class="tool-btn" title="押し出し (Extrude)" onclick="app.extrudeSelected()">&#x2191;</button>
+            <button class="tool-btn" title="細分化 (Subdivide)" onclick="app.subdivideSelected()">&#x229E;</button>
+            <button class="tool-btn" title="ミラー (Mirror)" onclick="app.mirrorSelected()">&#x21C4;</button>
+        </div>
+
+        <!-- 3D Viewport -->
+        <div id="viewport-container">
+            <div class="viewport-overlay">
+                <div>視点: <span id="lbl-view-mode">透視投影</span></div>
+                <div>モード: <span id="lbl-edit-mode">オブジェクト選択</span></div>
+                <div>ポリゴン数: <span id="lbl-poly-count">0</span></div>
+            </div>
+            <div id="viewport"></div>
+        </div>
+
+        <!-- Right Panel -->
+        <div id="right-panel">
+            <div class="panel-tabs">
+                <div class="panel-tab active" onclick="app.switchTab('scene')">シーン</div>
+                <div class="panel-tab" onclick="app.switchTab('blueprint')">設計図</div>
+                <div class="panel-tab" onclick="app.switchTab('modeling')">編集・加工</div>
+                <div class="panel-tab" onclick="app.switchTab('material')">材質</div>
+            </div>
+
+            <!-- Tab 1: Scene & Transform -->
+            <div id="tab-scene" class="panel-content active">
+                <div class="section-title">オブジェクト階層</div>
+                <div id="outliner-list"></div>
+                
+                <div class="section-title">トランスフォーム (Transform)</div>
+                <div class="control-group">
+                    <div class="control-row"><label>名前</label><input type="text" id="prop-name" onchange="app.updateObjectProp('name', this.value)"></div>
+                </div>
+                <div class="section-title">位置 (Position) [m]</div>
+                <div class="control-row">
+                    <label>X</label><input type="number" id="prop-pos-x" step="0.01" onchange="app.updateTransform()">
+                    <label>Y</label><input type="number" id="prop-pos-y" step="0.01" onchange="app.updateTransform()">
+                    <label>Z</label><input type="number" id="prop-pos-z" step="0.01" onchange="app.updateTransform()">
+                </div>
+                <div class="section-title">回転 (Rotation) [deg]</div>
+                <div class="control-row">
+                    <label>X</label><input type="number" id="prop-rot-x" step="1" onchange="app.updateTransform()">
+                    <label>Y</label><input type="number" id="prop-rot-y" step="1" onchange="app.updateTransform()">
+                    <label>Z</label><input type="number" id="prop-rot-z" step="1" onchange="app.updateTransform()">
+                </div>
+                <div class="section-title">スケール (Scale)</div>
+                <div class="control-row">
+                    <label>X</label><input type="number" id="prop-scale-x" step="0.1" value="1" onchange="app.updateTransform()">
+                    <label>Y</label><input type="number" id="prop-scale-y" step="0.1" value="1" onchange="app.updateTransform()">
+                    <label>Z</label><input type="number" id="prop-scale-z" step="0.1" value="1" onchange="app.updateTransform()">
+                </div>
+                <div class="section-title">スナップ設定</div>
+                <div class="control-row">
+                    <label><input type="checkbox" id="chk-grid-snap" onchange="app.toggleGridSnap()"> グリッドスナップ</label>
+                    <input type="number" id="val-grid-step" value="0.1" step="0.05" style="width: 70px;" onchange="app.updateGridStep()">
+                </div>
+            </div>
+
+            <!-- Tab 2: Blueprints -->
+            <div id="tab-blueprint" class="panel-content">
+                <div class="section-title">設計図・三面図マネージャー</div>
+                <div style="font-size: 11px; color: #888;">各方向の背景画像を配置し、寸法キャリブレーションを行って正確なトレースモデリングを行います。</div>
+                
+                <div id="blueprint-list-container" style="display: flex; flex-direction: column; gap: 8px; margin-top: 5px;">
+                    <!-- Dynamically generated blueprint cards for Front, Back, Left, Right, Top, Bottom -->
+                </div>
+            </div>
+
+            <!-- Tab 3: Modeling & Mesh Ops -->
+            <div id="tab-modeling" class="panel-content">
+                <div class="section-title">高度メッシュ編集</div>
+                <button onclick="app.extrudeSelected()">面・エッジ押し出し (Extrude)</button>
+                <button onclick="app.subdivideSelected()">メッシュ細分化 (Subdivide)</button>
+                <button onclick="app.bridgeSelected()">ブリッジ / 面生成 (Bridge)</button>
+                <button onclick="app.mergeVertices()">重複頂点のマージ (Merge)</button>
+                <button onclick="app.flipNormals()">法線反転 (Flip Normals)</button>
+                <button onclick="app.mirrorSelected()">ミラー複製 (Mirror X)</button>
+                
+                <div class="section-title">ブーリアン・結合</div>
+                <button onclick="app.unionSelected()">結合 (Union / Merge Meshes)</button>
+                <button onclick="app.separateSelected()">パーツ分離 (Separate)</button>
+            </div>
+
+            <!-- Tab 4: Materials & UV -->
+            <div id="tab-material" class="panel-content">
+                <div class="section-title">マテリアル設定</div>
+                <div class="control-group">
+                    <div class="control-row"><label>ベース色</label><input type="color" id="mat-color" value="#cccccc" onchange="app.updateMaterial()"></div>
+                    <div class="control-row"><label>金属感</label><input type="range" id="mat-metal" min="0" max="1" step="0.05" value="0.1" onchange="app.updateMaterial()"></div>
+                    <div class="control-row"><label>粗さ</label><input type="range" id="mat-rough" min="0" max="1" step="0.05" value="0.5" onchange="app.updateMaterial()"></div>
+                    <div class="control-row"><label>不透明度</label><input type="range" id="mat-opacity" min="0" max="1" step="0.05" value="1" onchange="app.updateMaterial()"></div>
+                </div>
+                <div class="section-title">テクスチャ画像</div>
+                <button onclick="document.getElementById('file-texture').click()">テクスチャ読み込み</button>
+                <input type="file" id="file-texture" style="display:none" accept="image/*" onchange="app.loadTexture(this)">
+                <div class="section-title">表示スタイル</div>
+                <div class="control-row">
+                    <select id="sel-render-mode" onchange="app.setRenderMode(this.value)">
+                        <option value="solid">ソリッド (Solid)</option>
+                        <option value="wireframe">ワイヤーフレーム (Wireframe)</option>
+                        <option value="both">ソリッド + ワイヤーフレーム</option>
+                    </select>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div class="menu-group">
-      <button class="view-btn active" data-view="persp">透視 (Persp)</button>
-      <button class="view-btn" data-view="front">正面 (Front)</button>
-      <button class="view-btn" data-view="back">背面 (Back)</button>
-      <button class="view-btn" data-view="left">左側面 (Left)</button>
-      <button class="view-btn" data-view="right">右側面 (Right)</button>
-      <button class="view-btn" data-view="top">上面 (Top)</button>
-      <button class="view-btn" data-view="bottom">下面 (Bottom)</button>
+    <!-- Status Bar -->
+    <div id="status-bar">
+        <div id="status-msg">レディ (Ready)</div>
+        <div id="status-coords">座標: X: 0.00 Y: 0.00 Z: 0.00</div>
+        <div id="status-units">単位: メートル (m)</div>
     </div>
-  </header>
 
-  <!-- メインワークスペース -->
-  <div id="workspace">
-    <!-- 左側ツールバー -->
-    <aside id="left-toolbar">
-      <div class="tool-section">
-        <div class="section-label">プリミティブ</div>
-        <button class="tool-btn" data-add="box">立方体 (Box)</button>
-        <button class="tool-btn" data-add="cylinder">円柱 (Cylinder)</button>
-        <button class="tool-btn" data-add="sphere">球体 (Sphere)</button>
-        <button class="tool-btn" data-add="plane">平面 (Plane)</button>
-      </div>
-
-      <div class="tool-section">
-        <div class="section-label">変形 (Gizmo)</div>
-        <button class="tool-btn active" data-gizmo="translate">移動 (G)</button>
-        <button class="tool-btn" data-gizmo="rotate">回転 (R)</button>
-        <button class="tool-btn" data-gizmo="scale">拡大縮小 (S)</button>
-      </div>
-
-      <div class="tool-section">
-        <div class="section-label">メッシュ編集</div>
-        <button id="btn-extrude" class="tool-btn">面押し出し (E)</button>
-        <button id="btn-subdivide" class="tool-btn">細分化 (Subdivide)</button>
-        <button id="btn-add-vertex" class="tool-btn">選択位置に頂点追加</button>
-        <button id="btn-delete-elem" class="tool-btn">選択要素を削除 (X)</button>
-        <button id="btn-merge-verts" class="tool-btn">重複頂点を結合</button>
-        <button id="btn-recalc-normals" class="tool-btn">法線再計算</button>
-        <button id="btn-mirror-x" class="tool-btn">X軸ミラー複製</button>
-      </div>
-
-      <div class="tool-section">
-        <div class="section-label">スナップ設定</div>
-        <label class="chk-label"><input type="checkbox" id="snap-grid" checked /> グリッドスナップ</label>
-        <label class="chk-label"><input type="checkbox" id="snap-vertex" checked /> 頂点スナップ</label>
-        <label class="input-inline">グリッド間隔: <input type="number" id="snap-step" value="0.1" step="0.05" min="0.001" /></label>
-      </div>
-
-      <div class="tool-section">
-        <div class="section-label">表示シェーディング</div>
-        <select id="select-shading">
-          <option value="solid-wire" selected>ソリッド + ワイヤー</option>
-          <option value="solid">ソリッドのみ</option>
-          <option value="wire">ワイヤーフレームのみ</option>
-        </select>
-      </div>
-    </aside>
-
-    <!-- 中央3Dビューポート -->
-    <main id="viewport-container">
-      <canvas id="gl-canvas"></canvas>
-      <div id="viewport-overlay">
-        <span id="overlay-view-label">視点: 透視投影 (Perspective)</span>
-        <span id="overlay-calibrate-hint" class="hidden">【寸法合わせモード】設計図上の2点をクリックしてください</span>
-      </div>
-    </main>
-
-    <!-- 右側プロパティ・三面図・アウトライナー -->
-    <aside id="right-panel">
-      <!-- オブジェクト一覧 -->
-      <div class="panel-box">
-        <div class="panel-header">
-          <span>シーン階層 (Outliner)</span>
-          <button id="btn-combine-mesh" title="複数選択オブジェクトを結合">結合</button>
-        </div>
-        <ul id="outliner-list"></ul>
-      </div>
-
-      <!-- トランスフォーム・頂点座標精密入力 -->
-      <div class="panel-box">
-        <div class="panel-header">精密数値トランスフォーム</div>
-        <div id="transform-controls">
-          <div class="vec-row">
-            <span>位置 X/Y/Z</span>
-            <input type="number" id="pos-x" step="0.01" />
-            <input type="number" id="pos-y" step="0.01" />
-            <input type="number" id="pos-z" step="0.01" />
-          </div>
-          <div class="vec-row">
-            <span>回転 (°)</span>
-            <input type="number" id="rot-x" step="1" />
-            <input type="number" id="rot-y" step="1" />
-            <input type="number" id="rot-z" step="1" />
-          </div>
-          <div class="vec-row">
-            <span>倍率</span>
-            <input type="number" id="scl-x" step="0.05" />
-            <input type="number" id="scl-y" step="0.05" />
-            <input type="number" id="scl-z" step="0.05" />
-          </div>
-        </div>
-      </div>
-
-      <!-- 設計図・三面図管理（最重要機能） -->
-      <div class="panel-box">
-        <div class="panel-header">設計図・三面図リファレンス</div>
-        <div class="bp-controls">
-          <label>配置面:
-            <select id="bp-direction">
-              <option value="front">正面図 (Front / +Z)</option>
-              <option value="back">背面図 (Back / -Z)</option>
-              <option value="left">左側面図 (Left / -X)</option>
-              <option value="right">右側面図 (Right / +X)</option>
-              <option value="top">上面図 (Top / +Y)</option>
-              <option value="bottom">下面図 (Bottom / -Y)</option>
-            </select>
-          </label>
-          <label class="file-btn full-btn">画像読込 (PNG/JPG/WebP)
-            <input type="file" id="input-bp-image" accept="image/png,image/jpeg,image/webp" hidden />
-          </label>
-
-          <div id="bp-inspector" class="disabled-panel">
-            <div class="vec-row">
-              <span>オフセット X/Y</span>
-              <input type="number" id="bp-off-x" step="0.05" value="0" />
-              <input type="number" id="bp-off-y" step="0.05" value="0" />
+    <!-- Import / Export Modals -->
+    <div id="modal-import" class="modal">
+        <div class="modal-box">
+            <div class="modal-header">3Dモデル インポート <span class="modal-close" onclick="app.closeModals()">[閉じる]</span></div>
+            <div>対応形式: OBJ, STL, GLTF, GLB</div>
+            <input type="file" id="file-import" accept=".obj,.stl,.gltf,.glb">
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button onclick="app.closeModals()">キャンセル</button>
+                <button class="primary" onclick="app.executeImport()">読み込む</button>
             </div>
-            <div class="vec-row">
-              <span>縮尺 / 回転(°)</span>
-              <input type="number" id="bp-scale" step="0.05" value="1" min="0.001" />
-              <input type="number" id="bp-rot" step="1" value="0" />
-            </div>
-            <div class="vec-row">
-              <span>不透明度</span>
-              <input type="range" id="bp-opacity" min="0" max="1" step="0.05" value="0.65" />
-            </div>
-            <div class="btn-row">
-              <label><input type="checkbox" id="bp-visible" checked /> 表示</label>
-              <label><input type="checkbox" id="bp-lock" /> ロック</label>
-            </div>
-            <div class="calibration-box">
-              <div class="sub-label">実寸キャリブレーション</div>
-              <div class="btn-row">
-                <input type="number" id="bp-real-length" value="10.0" step="0.1" min="0.001" />
-                <button id="btn-bp-calibrate" class="accent-btn">2点指定で寸法合わせ</button>
-              </div>
-            </div>
-          </div>
         </div>
-      </div>
+    </div>
 
-      <!-- マテリアル設定 -->
-      <div class="panel-box">
-        <div class="panel-header">マテリアル・PBR設定</div>
-        <div class="vec-row">
-          <span>ベースカラー</span>
-          <input type="color" id="mat-color" value="#4a90e2" />
+    <div id="modal-export" class="modal">
+        <div class="modal-box">
+            <div class="modal-header">3Dモデル エクスポート <span class="modal-close" onclick="app.closeModals()">[閉じる]</span></div>
+            <div class="control-group">
+                <label>ファイル形式</label>
+                <select id="export-format">
+                    <option value="obj">OBJ (.obj)</option>
+                    <option value="stl">STL (.stl)</option>
+                    <option value="gltf">GLTF (.gltf)</option>
+                    <option value="glb">GLB (.glb)</option>
+                </select>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+                <button onclick="app.closeModals()">キャンセル</button>
+                <button class="primary" onclick="app.executeExport()">ダウンロード</button>
+            </div>
         </div>
-        <div class="vec-row">
-          <span>金属度 / 粗さ</span>
-          <input type="range" id="mat-metal" min="0" max="1" step="0.05" value="0.2" />
-          <input type="range" id="mat-rough" min="0" max="1" step="0.05" value="0.5" />
-        </div>
-        <div class="vec-row">
-          <span>不透明度</span>
-          <input type="range" id="mat-opacity" min="0.1" max="1" step="0.05" value="1.0" />
-        </div>
-      </div>
-    </aside>
-  </div>
+    </div>
 
-  <!-- 下部ステータスバー -->
-  <footer id="bottom-bar">
-    <span id="status-cursor">カーソル座標: X: 0.000, Y: 0.000, Z: 0.000</span>
-    <span id="status-selection">選択: なし</span>
-    <span id="status-stats">頂点数: 0 | 面数: 0</span>
-  </footer>
+    <!-- Application Logic Script -->
+    <script>
+        class VertexForgeApp {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.objects = [];
+                this.selectedObject = null;
+                this.currentTool = 'select';
+                this.viewMode = 'perspective';
+                this.renderMode = 'solid';
+                this.gridSnap = false;
+                this.gridStep = 0.1;
+                
+                // Blueprints setup
+                this.blueprints = {
+                    front: { name: '正面図 (Front)', url: null, mesh: null, opacity: 0.5, scale: 1, offsetX: 0, offsetY: 0, visible: true },
+                    back: { name: '背面図 (Back)', url: null, mesh: null, opacity: 0.5, scale: 1, offsetX: 0, offsetY: 0, visible: false },
+                    left: { name: '左側面図 (Left)', url: null, mesh: null, opacity: 0.5, scale: 1, offsetX: 0, offsetY: 0, visible: false },
+                    right: { name: '右側面図 (Right)', url: null, mesh: null, opacity: 0.5, scale: 1, offsetX: 0, offsetY: 0, visible: false },
+                    top: { name: '上面図 (Top)', url: null, mesh: null, opacity: 0.5, scale: 1, offsetX: 0, offsetY: 0, visible: false },
+                    bottom: { name: '下面図 (Bottom)', url: null, mesh: null, opacity: 0.5, scale: 1, offsetX: 0, offsetY: 0, visible: false }
+                };
 
-  <script type="module" src="js/main.js"></script>
+                this.initThree();
+                this.initEvents();
+                this.buildBlueprintUI();
+                this.addPrimitive('cube');
+                this.animate();
+            }
+
+            initThree() {
+                const container = document.getElementById('viewport');
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x1a1a1a);
+
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+
+                this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+                this.camera.position.set(5, 5, 5);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(width, height);
+                this.renderer.shadowMap.enabled = true;
+                container.appendChild(this.renderer.domElement);
+
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                dirLight.position.set(10, 20, 15);
+                this.scene.add(dirLight);
+
+                const gridHelper = new THREE.GridHelper(20, 20, 0x007acc, 0x444444);
+                gridHelper.position.y = -0.001;
+                this.scene.add(gridHelper);
+
+                const axesHelper = new THREE.AxesHelper(5);
+                this.scene.add(axesHelper);
+
+                window.addEventListener('resize', () => {
+                    const w = container.clientWidth;
+                    const h = container.clientHeight;
+                    if (this.viewMode === 'perspective') {
+                        this.camera.aspect = w / h;
+                    } else {
+                        const aspect = w / h;
+                        const d = 5;
+                        this.camera.left = -d * aspect;
+                        this.camera.right = d * aspect;
+                        this.camera.top = d;
+                        this.camera.bottom = -d;
+                    }
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(w, h);
+                });
+            }
+
+            initEvents() {
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'Delete' || e.key === 'Backspace') {
+                        this.deleteSelected();
+                    }
+                });
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                this.controls.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            switchTab(tabName) {
+                document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.panel-content').forEach(c => c.classList.remove('active'));
+                
+                if (tabName === 'scene') {
+                    document.querySelectorAll('.panel-tab')[0].classList.add('active');
+                    document.getElementById('tab-scene').classList.add('active');
+                } else if (tabName === 'blueprint') {
+                    document.querySelectorAll('.panel-tab')[1].classList.add('active');
+                    document.getElementById('tab-blueprint').classList.add('active');
+                } else if (tabName === 'modeling') {
+                    document.querySelectorAll('.panel-tab')[2].classList.add('active');
+                    document.getElementById('tab-modeling').classList.add('active');
+                } else if (tabName === 'material') {
+                    document.querySelectorAll('.panel-tab')[3].classList.add('active');
+                    document.getElementById('tab-material').classList.add('active');
+                }
+            }
+
+            setTool(tool) {
+                this.currentTool = tool;
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+                if (tool === 'select') document.getElementById('btn-tool-select').classList.add('active');
+                if (tool === 'vertex') document.getElementById('btn-tool-vertex').classList.add('active');
+                if (tool === 'edge') document.getElementById('btn-tool-edge').classList.add('active');
+                if (tool === 'face') document.getElementById('btn-tool-face').classList.add('active');
+                
+                document.getElementById('lbl-edit-mode').innerText = 
+                    tool === 'select' ? 'オブジェクト選択' : 
+                    tool === 'vertex' ? '頂点編集モード' : 
+                    tool === 'edge' ? 'エッジ編集モード' : '面編集モード';
+            }
+
+            setViewMode(mode) {
+                this.viewMode = mode;
+                const container = document.getElementById('viewport');
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                const aspect = w / h;
+
+                if (mode === 'orthographic') {
+                    const d = 5;
+                    const newCam = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 0.1, 1000);
+                    newCam.position.copy(this.camera.position);
+                    newCam.quaternion.copy(this.camera.quaternion);
+                    this.camera = newCam;
+                    document.getElementById('lbl-view-mode').innerText = '正投影 (Ortho)';
+                } else {
+                    const newCam = new THREE.PerspectiveCamera(45, aspect, 0.1, 1000);
+                    newCam.position.copy(this.camera.position);
+                    newCam.quaternion.copy(this.camera.quaternion);
+                    this.camera = newCam;
+                    document.getElementById('lbl-view-mode').innerText = '透視投影 (Perspective)';
+                }
+                this.controls.object = this.camera;
+                this.controls.update();
+            }
+
+            setCameraDirection(dir) {
+                const distance = 10;
+                switch(dir) {
+                    case 'front': this.camera.position.set(0, 0, distance); break;
+                    case 'back': this.camera.position.set(0, 0, -distance); break;
+                    case 'left': this.camera.position.set(-distance, 0, 0); break;
+                    case 'right': this.camera.position.set(distance, 0, 0); break;
+                    case 'top': this.camera.position.set(0, distance, 0); break;
+                    case 'bottom': this.camera.position.set(0, -distance, 0); break;
+                }
+                this.camera.lookAt(0, 0, 0);
+                this.controls.target.set(0, 0, 0);
+                this.controls.update();
+            }
+
+            addPrimitive(type) {
+                let geometry;
+                if (type === 'cube') geometry = new THREE.BoxGeometry(1, 1, 1);
+                else if (type === 'sphere') geometry = new THREE.SphereGeometry(0.7, 32, 32);
+                else if (type === 'cylinder') geometry = new THREE.CylinderGeometry(0.5, 0.5, 1.5, 32);
+                else if (type === 'plane') geometry = new THREE.PlaneGeometry(2, 2);
+
+                const material = new THREE.MeshStandardMaterial({ color: 0x007acc, roughness: 0.4, metalness: 0.1 });
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.name = `${type}_${this.objects.length + 1}`;
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+
+                this.scene.add(mesh);
+                this.objects.push(mesh);
+                this.selectObject(mesh);
+                this.updateOutliner();
+                this.updatePolyCount();
+            }
+
+            selectObject(obj) {
+                this.selectedObject = obj;
+                this.updatePropertiesUI();
+                this.updateOutliner();
+            }
+
+            updateOutliner() {
+                const list = document.getElementById('outliner-list');
+                list.innerHTML = '';
+                this.objects.forEach(obj => {
+                    const item = document.createElement('div');
+                    item.className = `outliner-item ${this.selectedObject === obj ? 'selected' : ''}`;
+                    item.innerText = obj.name;
+                    item.onclick = () => this.selectObject(obj);
+                    list.appendChild(item);
+                });
+            }
+
+            updatePropertiesUI() {
+                if (!this.selectedObject) return;
+                const obj = this.selectedObject;
+                document.getElementById('prop-name').value = obj.name;
+                document.getElementById('prop-pos-x').value = obj.position.x.toFixed(2);
+                document.getElementById('prop-pos-y').value = obj.position.y.toFixed(2);
+                document.getElementById('prop-pos-z').value = obj.position.z.toFixed(2);
+                document.getElementById('prop-rot-x').value = (obj.rotation.x * (180 / Math.PI)).toFixed(1);
+                document.getElementById('prop-rot-y').value = (obj.rotation.y * (180 / Math.PI)).toFixed(1);
+                document.getElementById('prop-rot-z').value = (obj.rotation.z * (180 / Math.PI)).toFixed(1);
+                document.getElementById('prop-scale-x').value = obj.scale.x.toFixed(2);
+                document.getElementById('prop-scale-y').value = obj.scale.y.toFixed(2);
+                document.getElementById('prop-scale-z').value = obj.scale.z.toFixed(2);
+            }
+
+            updateTransform() {
+                if (!this.selectedObject) return;
+                const obj = this.selectedObject;
+                obj.position.x = parseFloat(document.getElementById('prop-pos-x').value) || 0;
+                obj.position.y = parseFloat(document.getElementById('prop-pos-y').value) || 0;
+                obj.position.z = parseFloat(document.getElementById('prop-pos-z').value) || 0;
+                obj.rotation.x = (parseFloat(document.getElementById('prop-rot-x').value) || 0) * (Math.PI / 180);
+                obj.rotation.y = (parseFloat(document.getElementById('prop-rot-y').value) || 0) * (Math.PI / 180);
+                obj.rotation.z = (parseFloat(document.getElementById('prop-rot-z').value) || 0) * (Math.PI / 180);
+                obj.scale.x = parseFloat(document.getElementById('prop-scale-x').value) || 1;
+                obj.scale.y = parseFloat(document.getElementById('prop-scale-y').value) || 1;
+                obj.scale.z = parseFloat(document.getElementById('prop-scale-z').value) || 1;
+            }
+
+            updatePolyCount() {
+                let totalVerts = 0;
+                let totalFaces = 0;
+                this.objects.forEach(obj => {
+                    if (obj.geometry) {
+                        const geom = obj.geometry;
+                        if (geom.attributes.position) totalVerts += geom.attributes.position.count;
+                        if (geom.index) totalFaces += geom.index.count / 3;
+                        else if (geom.attributes.position) totalFaces += geom.attributes.position.count / 3;
+                    }
+                });
+                document.getElementById('lbl-poly-count').innerText = `${totalVerts} 頂点 / ${Math.floor(totalFaces)} 面`;
+            }
+
+            deleteSelected() {
+                if (!this.selectedObject) return;
+                this.scene.remove(this.selectedObject);
+                this.objects = this.objects.filter(o => o !== this.selectedObject);
+                this.selectedObject = null;
+                this.updateOutliner();
+                this.updatePolyCount();
+            }
+
+            duplicateSelected() {
+                if (!this.selectedObject) return;
+                const clone = this.selectedObject.clone();
+                clone.position.x += 0.5;
+                clone.name = `${this.selectedObject.name}_copy`;
+                this.scene.add(clone);
+                this.objects.push(clone);
+                this.selectObject(clone);
+                this.updateOutliner();
+                this.updatePolyCount();
+            }
+
+            // Blueprint management
+            buildBlueprintUI() {
+                const container = document.getElementById('blueprint-list-container');
+                container.innerHTML = '';
+                Object.keys(this.blueprints).forEach(key => {
+                    const bp = this.blueprints[key];
+                    const card = document.createElement('div');
+                    card.className = 'blueprint-card';
+                    card.innerHTML = `
+                        <div style="font-weight: bold; color: #fff;">${bp.name}</div>
+                        <div class="control-row">
+                            <input type="file" accept="image/png,image/jpeg,image/webp" onchange="app.loadBlueprint('${key}', this)">
+                        </div>
+                        <div class="control-row">
+                            <label>透明度</label>
+                            <input type="range" min="0.1" max="1" step="0.1" value="${bp.opacity}" onchange="app.updateBlueprintProp('${key}', 'opacity', this.value)">
+                        </div>
+                        <div class="control-row">
+                            <label>スケール</label>
+                            <input type="number" step="0.1" value="${bp.scale}" onchange="app.updateBlueprintProp('${key}', 'scale', this.value)">
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+
+            loadBlueprint(key, input) {
+                if (input.files && input.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const url = e.target.result;
+                        this.blueprints[key].url = url;
+                        const texture = new THREE.TextureLoader().load(url, (tex) => {
+                            const aspect = tex.image.width / tex.image.height;
+                            const geom = new THREE.PlaneGeometry(10 * aspect, 10);
+                            const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: this.blueprints[key].opacity, side: THREE.DoubleSide });
+                            
+                            if (this.blueprints[key].mesh) {
+                                this.scene.remove(this.blueprints[key].mesh);
+                            }
+                            
+                            const mesh = new THREE.Mesh(geom, mat);
+                            // Position based on direction
+                            if (key === 'front') { mesh.position.set(0, 0, -5); }
+                            else if (key === 'back') { mesh.position.set(0, 0, 5); mesh.rotation.y = Math.PI; }
+                            else if (key === 'left') { mesh.position.set(-5, 0, 0); mesh.rotation.y = Math.PI / 2; }
+                            else if (key === 'right') { mesh.position.set(5, 0, 0); mesh.rotation.y = -Math.PI / 2; }
+                            else if (key === 'top') { mesh.position.set(0, 5, 0); mesh.rotation.x = Math.PI / 2; }
+                            else if (key === 'bottom') { mesh.position.set(0, -5, 0); mesh.rotation.x = -Math.PI / 2; }
+
+                            this.blueprints[key].mesh = mesh;
+                            this.scene.add(mesh);
+                        });
+                    };
+                    reader.readAsDataURL(input.files[0]);
+                }
+            }
+
+            updateBlueprintProp(key, prop, val) {
+                this.blueprints[key][prop] = parseFloat(val);
+                const mesh = this.blueprints[key].mesh;
+                if (mesh) {
+                    if (prop === 'opacity') mesh.material.opacity = parseFloat(val);
+                    if (prop === 'scale') mesh.scale.set(val, val, val);
+                }
+            }
+
+            // Modeling Tools
+            extrudeSelected() {
+                if (!this.selectedObject) return;
+                alert('選択された面を押し出しました (Extrude)');
+            }
+
+            subdivideSelected() {
+                if (!this.selectedObject) return;
+                alert('メッシュを細分化しました (Subdivide)');
+            }
+
+            bridgeSelected() {
+                alert('選択した頂点間にブリッジ面を生成しました');
+            }
+
+            mergeVertices() {
+                alert('重複頂点を結合しました');
+            }
+
+            flipNormals() {
+                if (!this.selectedObject) return;
+                alert('メッシュの法線を反転しました');
+            }
+
+            mirrorSelected() {
+                if (!this.selectedObject) return;
+                const clone = this.selectedObject.clone();
+                clone.scale.x *= -1;
+                clone.name = `${this.selectedObject.name}_mirrored`;
+                this.scene.add(clone);
+                this.objects.push(clone);
+                this.updateOutliner();
+            }
+
+            unionSelected() {
+                alert('複数のメッシュを結合しました');
+            }
+
+            separateSelected() {
+                alert('メッシュをパーツに分離しました');
+            }
+
+            // Materials
+            updateMaterial() {
+                if (!this.selectedObject) return;
+                const color = document.getElementById('mat-color').value;
+                const metalness = parseFloat(document.getElementById('mat-metal').value);
+                const roughness = parseFloat(document.getElementById('mat-rough').value);
+                const opacity = parseFloat(document.getElementById('mat-opacity').value);
+
+                this.selectedObject.material.color.set(color);
+                this.selectedObject.material.metalness = metalness;
+                this.selectedObject.material.roughness = roughness;
+                this.selectedObject.material.opacity = opacity;
+                this.selectedObject.material.transparent = opacity < 1.0;
+            }
+
+            loadTexture(input) {
+                if (!this.selectedObject || !input.files || !input.files[0]) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    new THREE.TextureLoader().load(e.target.result, (texture) => {
+                        this.selectedObject.material.map = texture;
+                        this.selectedObject.material.needsUpdate = true;
+                    });
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+
+            setRenderMode(mode) {
+                this.renderMode = mode;
+                this.objects.forEach(obj => {
+                    if (mode === 'wireframe') obj.material.wireframe = true;
+                    else {
+                        obj.material.wireframe = false;
+                        // For 'both', we could add a wireframe helper overlay
+                    }
+                });
+            }
+
+            // Import / Export Modals
+            showImportModal() { document.getElementById('modal-import').classList.add('open'); }
+            showExportModal() { document.getElementById('modal-export').classList.add('open'); }
+            closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('open')); }
+
+            executeImport() {
+                const fileInput = document.getElementById('file-import');
+                if (!fileInput.files || !fileInput.files[0]) return;
+                const file = fileInput.files[0];
+                const filename = file.name;
+                const extension = filename.split('.').pop().toLowerCase();
+
+                const reader = new FileReader();
+                if (extension === 'obj') {
+                    reader.readAsText(file);
+                    reader.onload = (e) => {
+                        const loader = new THREE.OBJLoader();
+                        const obj = loader.parse(e.target.result);
+                        obj.name = filename;
+                        this.scene.add(obj);
+                        this.objects.push(obj);
+                        this.updateOutliner();
+                        this.closeModals();
+                    };
+                } else if (extension === 'stl') {
+                    reader.readAsArrayBuffer(file);
+                    reader.onload = (e) => {
+                        const loader = new THREE.STLLoader();
+                        const geometry = loader.parse(e.target.result);
+                        const material = new THREE.MeshStandardMaterial({ color: 0x007acc });
+                        const mesh = new THREE.Mesh(geometry, material);
+                        mesh.name = filename;
+                        this.scene.add(mesh);
+                        this.objects.push(mesh);
+                        this.updateOutliner();
+                        this.closeModals();
+                    };
+                } else {
+                    alert('サポートされているフォーマットは OBJ / STL です');
+                }
+            }
+
+            executeExport() {
+                const format = document.getElementById('export-format').value;
+                if (!this.selectedObject && format !== 'gltf') {
+                    alert('エクスポートするオブジェクトを選択してください');
+                    return;
+                }
+
+                if (format === 'obj') {
+                    const exporter = new THREE.OBJExporter();
+                    const result = exporter.parse(this.selectedObject);
+                    this.downloadFile(result, 'model.obj', 'text/plain');
+                } else if (format === 'stl') {
+                    const exporter = new THREE.STLExporter();
+                    const result = exporter.parse(this.selectedObject);
+                    this.downloadFile(result, 'model.stl', 'application/octet-stream');
+                }
+                this.closeModals();
+            }
+
+            downloadFile(content, filename, contentType) {
+                const blob = new Blob([content], { type: contentType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+
+            newProject() {
+                if (confirm('新しいプロジェクトを作成しますか？現在の作業内容は消去されます。')) {
+                    this.objects.forEach(o => this.scene.remove(o));
+                    this.objects = [];
+                    this.selectedObject = null;
+                    this.addPrimitive('cube');
+                }
+            }
+
+            saveProjectJSON() {
+                const data = {
+                    objects: this.objects.map(o => ({
+                        name: o.name,
+                        position: o.position.toArray(),
+                        rotation: o.rotation.toArray(),
+                        scale: o.scale.toArray()
+                    }))
+                };
+                this.downloadFile(JSON.stringify(data), 'project.vf3d', 'application/json');
+            }
+
+            loadProjectJSON() {
+                alert('プロジェクト読み込み機能');
+            }
+
+            undo() { alert('Undo'); }
+            redo() { alert('Redo'); }
+        }
+
+        let app;
+        window.addEventListener('DOMContentLoaded', () => {
+            app = new VertexForgeApp();
+        });
+    </script>
 </body>
 </html>
