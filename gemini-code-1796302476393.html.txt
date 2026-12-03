@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Precision Web 3D Modeler</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 上部メニュー・ステータスバー -->
+  <header id="top-bar">
+    <div class="menu-group">
+      <span class="app-title">WEB-CAD 3D</span>
+      <button id="btn-new-scene" title="新規シーン">新規</button>
+      <button id="btn-save-proj" title="作業データ保存(JSON)">保存</button>
+      <label class="file-btn">読込<input type="file" id="input-load-proj" accept=".json" hidden /></label>
+      <span class="divider"></span>
+      <label class="file-btn">インポート<input type="file" id="input-import-3d" accept=".glb,.gltf,.obj,.stl" hidden /></label>
+      <select id="select-export-format">
+        <option value="glb">GLB形式で出力</option>
+        <option value="obj">OBJ形式で出力</option>
+        <option value="stl">STL形式で出力</option>
+      </select>
+      <button id="btn-export-3d">エクスポート</button>
+    </div>
+
+    <div class="menu-group">
+      <button id="btn-undo" title="元に戻す (Ctrl+Z)">↶ Undo</button>
+      <button id="btn-redo" title="やり直す (Ctrl+Y)">↷ Redo</button>
+      <span class="divider"></span>
+      <label>モード:
+        <select id="select-edit-mode">
+          <option value="object">オブジェクトモード (Tab)</option>
+          <option value="vertex">頂点編集 (1)</option>
+          <option value="edge">エッジ編集 (2)</option>
+          <option value="face">面編集 (3)</option>
+        </select>
+      </label>
+      <span class="divider"></span>
+      <label>単位:
+        <select id="select-unit">
+          <option value="m" selected>m (メートル)</option>
+          <option value="cm">cm (センチ)</option>
+          <option value="mm">mm (ミリ)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="menu-group">
+      <button class="view-btn active" data-view="persp">透視 (Persp)</button>
+      <button class="view-btn" data-view="front">正面 (Front)</button>
+      <button class="view-btn" data-view="back">背面 (Back)</button>
+      <button class="view-btn" data-view="left">左側面 (Left)</button>
+      <button class="view-btn" data-view="right">右側面 (Right)</button>
+      <button class="view-btn" data-view="top">上面 (Top)</button>
+      <button class="view-btn" data-view="bottom">下面 (Bottom)</button>
+    </div>
+  </header>
+
+  <!-- メインワークスペース -->
+  <div id="workspace">
+    <!-- 左側ツールバー -->
+    <aside id="left-toolbar">
+      <div class="tool-section">
+        <div class="section-label">プリミティブ</div>
+        <button class="tool-btn" data-add="box">立方体 (Box)</button>
+        <button class="tool-btn" data-add="cylinder">円柱 (Cylinder)</button>
+        <button class="tool-btn" data-add="sphere">球体 (Sphere)</button>
+        <button class="tool-btn" data-add="plane">平面 (Plane)</button>
+      </div>
+
+      <div class="tool-section">
+        <div class="section-label">変形 (Gizmo)</div>
+        <button class="tool-btn active" data-gizmo="translate">移動 (G)</button>
+        <button class="tool-btn" data-gizmo="rotate">回転 (R)</button>
+        <button class="tool-btn" data-gizmo="scale">拡大縮小 (S)</button>
+      </div>
+
+      <div class="tool-section">
+        <div class="section-label">メッシュ編集</div>
+        <button id="btn-extrude" class="tool-btn">面押し出し (E)</button>
+        <button id="btn-subdivide" class="tool-btn">細分化 (Subdivide)</button>
+        <button id="btn-add-vertex" class="tool-btn">選択位置に頂点追加</button>
+        <button id="btn-delete-elem" class="tool-btn">選択要素を削除 (X)</button>
+        <button id="btn-merge-verts" class="tool-btn">重複頂点を結合</button>
+        <button id="btn-recalc-normals" class="tool-btn">法線再計算</button>
+        <button id="btn-mirror-x" class="tool-btn">X軸ミラー複製</button>
+      </div>
+
+      <div class="tool-section">
+        <div class="section-label">スナップ設定</div>
+        <label class="chk-label"><input type="checkbox" id="snap-grid" checked /> グリッドスナップ</label>
+        <label class="chk-label"><input type="checkbox" id="snap-vertex" checked /> 頂点スナップ</label>
+        <label class="input-inline">グリッド間隔: <input type="number" id="snap-step" value="0.1" step="0.05" min="0.001" /></label>
+      </div>
+
+      <div class="tool-section">
+        <div class="section-label">表示シェーディング</div>
+        <select id="select-shading">
+          <option value="solid-wire" selected>ソリッド + ワイヤー</option>
+          <option value="solid">ソリッドのみ</option>
+          <option value="wire">ワイヤーフレームのみ</option>
+        </select>
+      </div>
+    </aside>
+
+    <!-- 中央3Dビューポート -->
+    <main id="viewport-container">
+      <canvas id="gl-canvas"></canvas>
+      <div id="viewport-overlay">
+        <span id="overlay-view-label">視点: 透視投影 (Perspective)</span>
+        <span id="overlay-calibrate-hint" class="hidden">【寸法合わせモード】設計図上の2点をクリックしてください</span>
+      </div>
+    </main>
+
+    <!-- 右側プロパティ・三面図・アウトライナー -->
+    <aside id="right-panel">
+      <!-- オブジェクト一覧 -->
+      <div class="panel-box">
+        <div class="panel-header">
+          <span>シーン階層 (Outliner)</span>
+          <button id="btn-combine-mesh" title="複数選択オブジェクトを結合">結合</button>
+        </div>
+        <ul id="outliner-list"></ul>
+      </div>
+
+      <!-- トランスフォーム・頂点座標精密入力 -->
+      <div class="panel-box">
+        <div class="panel-header">精密数値トランスフォーム</div>
+        <div id="transform-controls">
+          <div class="vec-row">
+            <span>位置 X/Y/Z</span>
+            <input type="number" id="pos-x" step="0.01" />
+            <input type="number" id="pos-y" step="0.01" />
+            <input type="number" id="pos-z" step="0.01" />
+          </div>
+          <div class="vec-row">
+            <span>回転 (°)</span>
+            <input type="number" id="rot-x" step="1" />
+            <input type="number" id="rot-y" step="1" />
+            <input type="number" id="rot-z" step="1" />
+          </div>
+          <div class="vec-row">
+            <span>倍率</span>
+            <input type="number" id="scl-x" step="0.05" />
+            <input type="number" id="scl-y" step="0.05" />
+            <input type="number" id="scl-z" step="0.05" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 設計図・三面図管理（最重要機能） -->
+      <div class="panel-box">
+        <div class="panel-header">設計図・三面図リファレンス</div>
+        <div class="bp-controls">
+          <label>配置面:
+            <select id="bp-direction">
+              <option value="front">正面図 (Front / +Z)</option>
+              <option value="back">背面図 (Back / -Z)</option>
+              <option value="left">左側面図 (Left / -X)</option>
+              <option value="right">右側面図 (Right / +X)</option>
+              <option value="top">上面図 (Top / +Y)</option>
+              <option value="bottom">下面図 (Bottom / -Y)</option>
+            </select>
+          </label>
+          <label class="file-btn full-btn">画像読込 (PNG/JPG/WebP)
+            <input type="file" id="input-bp-image" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+
+          <div id="bp-inspector" class="disabled-panel">
+            <div class="vec-row">
+              <span>オフセット X/Y</span>
+              <input type="number" id="bp-off-x" step="0.05" value="0" />
+              <input type="number" id="bp-off-y" step="0.05" value="0" />
+            </div>
+            <div class="vec-row">
+              <span>縮尺 / 回転(°)</span>
+              <input type="number" id="bp-scale" step="0.05" value="1" min="0.001" />
+              <input type="number" id="bp-rot" step="1" value="0" />
+            </div>
+            <div class="vec-row">
+              <span>不透明度</span>
+              <input type="range" id="bp-opacity" min="0" max="1" step="0.05" value="0.65" />
+            </div>
+            <div class="btn-row">
+              <label><input type="checkbox" id="bp-visible" checked /> 表示</label>
+              <label><input type="checkbox" id="bp-lock" /> ロック</label>
+            </div>
+            <div class="calibration-box">
+              <div class="sub-label">実寸キャリブレーション</div>
+              <div class="btn-row">
+                <input type="number" id="bp-real-length" value="10.0" step="0.1" min="0.001" />
+                <button id="btn-bp-calibrate" class="accent-btn">2点指定で寸法合わせ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- マテリアル設定 -->
+      <div class="panel-box">
+        <div class="panel-header">マテリアル・PBR設定</div>
+        <div class="vec-row">
+          <span>ベースカラー</span>
+          <input type="color" id="mat-color" value="#4a90e2" />
+        </div>
+        <div class="vec-row">
+          <span>金属度 / 粗さ</span>
+          <input type="range" id="mat-metal" min="0" max="1" step="0.05" value="0.2" />
+          <input type="range" id="mat-rough" min="0" max="1" step="0.05" value="0.5" />
+        </div>
+        <div class="vec-row">
+          <span>不透明度</span>
+          <input type="range" id="mat-opacity" min="0.1" max="1" step="0.05" value="1.0" />
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 下部ステータスバー -->
+  <footer id="bottom-bar">
+    <span id="status-cursor">カーソル座標: X: 0.000, Y: 0.000, Z: 0.000</span>
+    <span id="status-selection">選択: なし</span>
+    <span id="status-stats">頂点数: 0 | 面数: 0</span>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
