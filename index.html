@@ -40,7 +40,6 @@
             display: flex;
             flex-direction: column;
         }
-        /* Top Bar */
         #top-bar {
             height: 28px;
             background-color: var(--header-bg);
@@ -92,7 +91,6 @@
             background-color: #3d3d3d;
             margin: 4px 0;
         }
-        /* Sub Header */
         #sub-header {
             height: 32px;
             background-color: #232323;
@@ -155,8 +153,6 @@
             gap: 4px;
             margin-left: auto;
         }
-
-        /* Main Workspace */
         #workspace {
             flex: 1;
             display: flex;
@@ -197,8 +193,6 @@
             color: #ffffff;
             border-color: #6aa1e8;
         }
-
-        /* Viewport */
         #viewport-wrap {
             flex: 1;
             position: relative;
@@ -251,8 +245,6 @@
             background: var(--accent-blue);
             color: #fff;
         }
-
-        /* Right Sidebar */
         #right-sidebar {
             width: 315px;
             background-color: var(--panel-bg);
@@ -295,7 +287,6 @@
             background-color: #365780;
             color: #ffffff;
         }
-
         .prop-tabs {
             display: flex;
             background-color: #202020;
@@ -383,8 +374,6 @@
             background-color: #b83b3b;
             border-color: #ff6666;
         }
-
-        /* Status Bar */
         #status-bar {
             height: 22px;
             background-color: #222222;
@@ -396,8 +385,6 @@
             font-size: 11px;
             color: #aaaaaa;
         }
-
-        /* Modals */
         .modal-bg {
             display: none;
             position: fixed;
@@ -424,7 +411,6 @@
 </head>
 <body>
 
-    <!-- Top Menu -->
     <div id="top-bar">
         <div class="menu-group">
             ファイル
@@ -485,7 +471,6 @@
         </div>
     </div>
 
-    <!-- Sub Header -->
     <div id="sub-header">
         <select id="interaction-mode" class="mode-select" onchange="app.setInteractionMode(this.value)">
             <option value="object">オブジェクトモード</option>
@@ -499,10 +484,10 @@
         </div>
 
         <div id="edit-quick-ops" style="display: none; gap: 4px; align-items: center;">
-            <button class="shade-btn" onclick="app.smoothSubdivideMesh()" title="角を丸めながら4分割して流線型を作成">スムーズ細分化</button>
-            <button class="shade-btn" onclick="app.subdivideMesh()" title="形状を保ったまま4分割">単純細分化</button>
+            <button class="shade-btn" onclick="app.smoothSubdivideMesh()">スムーズ細分化</button>
+            <button class="shade-btn" onclick="app.subdivideMesh()">単純細分化</button>
             <button class="shade-btn" onclick="app.extrudeSelected()">押し出し</button>
-            <button class="shade-btn" id="btn-prop-edit" onclick="app.toggleProportionalEdit()" title="周辺頂点を滑らかに連動変形 (O)">プロポーショナル: OFF</button>
+            <button class="shade-btn" id="btn-prop-edit" onclick="app.toggleProportionalEdit()">プロポーショナル: OFF</button>
         </div>
 
         <div class="shading-group">
@@ -512,22 +497,19 @@
         </div>
     </div>
 
-    <!-- Main Workspace -->
     <div id="workspace">
-        <!-- Left Tool Shelf -->
         <div id="tool-shelf">
             <button class="shelf-btn active" id="tool-translate" title="移動 (G)" onclick="app.setGizmoMode('translate')">移動</button>
             <button class="shelf-btn" id="tool-rotate" title="回転 (R)" onclick="app.setGizmoMode('rotate')">回転</button>
-            <button class="shelf-btn" id="tool-scale" title="拡大縮小 (S)" onclick="app.setGizmoMode('scale')">拡縮</button>
+            <button class="shelf-btn" id="tool-scale" title="拡大縮小" onclick="app.setGizmoMode('scale')">拡縮</button>
             <div style="width: 24px; height: 1px; background: #444; margin: 4px 0;"></div>
             <button class="shelf-btn" id="tool-curve" title="滑らかなベジェ曲線トレース" onclick="app.setCurveTraceMode()">曲線</button>
         </div>
 
-        <!-- 3D Viewport -->
         <div id="viewport-wrap">
             <div id="viewport-hud">
                 <div class="hud-title" id="hud-mode-text">ユーザー・透視投影 | オブジェクトモード</div>
-                <div class="hud-sub" id="hud-stats-text">オブジェクト: Cube | 頂点: 0 | 三角形面: 0</div>
+                <div class="hud-sub" id="hud-stats-text">オブジェクト: fuselage_1 | 頂点: 0 | 三角形面: 0</div>
             </div>
             <div id="view-axis-bar">
                 <button class="axis-btn" onclick="app.setCameraView('front')">前</button>
@@ -541,7 +523,6 @@
             <div id="viewport"></div>
         </div>
 
-        <!-- Right Sidebar -->
         <div id="right-sidebar">
             <div class="outliner-box">
                 <div class="panel-header">
@@ -557,7 +538,6 @@
                 <div class="prop-tab" onclick="app.switchPropTab('material', this)">材質</div>
             </div>
 
-            <!-- Tab: Transform -->
             <div id="prop-transform" class="prop-body active">
                 <div class="prop-section">
                     <div class="prop-section-title">オブジェクト名</div>
@@ -586,7 +566,7 @@
                     <div class="input-row"><label>頂点 X</label><input type="number" id="inp-vtx-x" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Y</label><input type="number" id="inp-vtx-y" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Z</label><input type="number" id="inp-vtx-z" step="0.01" onchange="app.applyVertexCoord()"></div>
-                    <div style="font-size:11px; color:#999;">※Shift+クリックで複数選択 / ループ選択はAlt+クリック</div>
+                    <div style="font-size:11px; color:#999;">※Shift+クリックで複数選択 / Alt+クリックで断面選択</div>
                 </div>
 
                 <div class="prop-section">
@@ -601,20 +581,22 @@
                 </div>
 
                 <div class="prop-section">
-                    <div class="prop-section-title">スナップ設定</div>
+                    <div class="prop-section-title">スナップ・頂点表示サイズ</div>
                     <div class="input-row">
                         <label style="width:auto;"><input type="checkbox" id="chk-snap" onchange="app.toggleSnap(this.checked)"> グリッドスナップ</label>
                         <input type="number" id="inp-snap-step" value="0.1" step="0.05" min="0.01" onchange="app.updateSnapStep(this.value)">
                     </div>
+                    <div class="input-row">
+                        <label>頂点サイズ</label>
+                        <input type="range" id="inp-vtx-size" min="0.5" max="2.5" step="0.1" value="1.0" oninput="app.vertexScreenScale = parseFloat(this.value)">
+                    </div>
                 </div>
             </div>
 
-            <!-- Tab: Modeling -->
             <div id="prop-modeling" class="prop-body">
                 <div class="prop-section">
                     <div class="prop-section-title">サブディビジョンサーフェス (流線型・曲面化)</div>
                     <button class="action-btn primary" onclick="app.smoothSubdivideMesh()">スムーズ細分化 (角を丸めて4分割)</button>
-                    <div style="font-size:11px; color:#aaa;">隣接頂点から曲率を計算し、航空機の胴体やナセルのような滑らかな曲面を生成します。</div>
                     <button class="action-btn" onclick="app.laplacianSmooth()">メッシュ全体をスムーズ化 (平滑化)</button>
                     <button class="action-btn" onclick="app.subdivideMesh()">単純細分化 (形状維持で4分割)</button>
                 </div>
@@ -650,7 +632,6 @@
 
                 <div class="prop-section">
                     <div class="prop-section-title">滑らかなベジェ曲線トレース生成</div>
-                    <div style="font-size:11px; color:#aaa;">左ツールの「曲線」で制御点を打ち、滑らかなスプライン曲面パーツを生成します。</div>
                     <div class="input-row">
                         <label>厚み [m]</label>
                         <input type="number" id="inp-curve-depth" value="0.2" step="0.05">
@@ -660,7 +641,6 @@
                 </div>
             </div>
 
-            <!-- Tab: Blueprint -->
             <div id="prop-blueprint" class="prop-body">
                 <div class="prop-section">
                     <div class="prop-section-title">三面図・6方向図面配置 (実寸校正・位置調整)</div>
@@ -668,7 +648,6 @@
                 </div>
             </div>
 
-            <!-- Tab: Material -->
             <div id="prop-material" class="prop-body">
                 <div class="prop-section">
                     <div class="prop-section-title">PBRマテリアル・質感設定</div>
@@ -686,13 +665,11 @@
         </div>
     </div>
 
-    <!-- Status Bar -->
     <div id="status-bar">
-        <span id="status-left">Tab: 編集モード切替 | Alt+クリック: 断面ループ選択 | O: プロポーショナル編集 | Ctrl+Z: 元に戻す</span>
+        <span id="status-left">A / D: カメラ左右水平移動 | W / S: 上下移動 | Tab: 編集切替 | O: プロポーショナル | Ctrl+Z: 戻す</span>
         <span id="status-right">選択: なし</span>
     </div>
 
-    <!-- Import Modal -->
     <div id="modal-import" class="modal-bg">
         <div class="modal-win">
             <div style="font-weight:bold; color:#fff; font-size:14px;">3Dモデル インポート (OBJ / STL)</div>
@@ -704,7 +681,6 @@
         </div>
     </div>
 
-    <!-- Export Modal -->
     <div id="modal-export" class="modal-bg">
         <div class="modal-win">
             <div style="font-weight:bold; color:#fff; font-size:14px;">3Dモデル エクスポート</div>
@@ -737,14 +713,14 @@
                 this.objects = [];
                 this.selectedObj = null;
 
-                this.interactionMode = 'object'; // 'object' | 'edit' | 'curve'
-                this.editSelectionMode = 'vertex'; // 'vertex' | 'edge' | 'face'
+                this.interactionMode = 'object';
+                this.editSelectionMode = 'vertex';
                 this.displayMode = 'solid';
                 this.proportionalEdit = false;
 
-                // Edit mode visuals & selection
                 this.editOverlayGroup = new THREE.Group();
                 this.vertexMarkers = [];
+                this.vertexScreenScale = 1.0;
                 this.selectedVertexIndices = new Set();
                 this.vertexPivot = new THREE.Object3D();
                 this.lastPivotPos = new THREE.Vector3();
@@ -758,12 +734,11 @@
                 this.faceHighlightMesh = null;
 
                 this.undoStack = [];
+                this.keysPressed = {};
 
-                // Smooth Bezier/Spline Curve trace
                 this.curvePoints = [];
                 this.curveGroup = new THREE.Group();
 
-                // Blueprints (6 directions)
                 this.blueprints = {
                     front: { label: '正面図 (Front)', mesh: null },
                     back:  { label: '背面図 (Back)', mesh: null },
@@ -803,7 +778,6 @@
                 this.renderer.setPixelRatio(window.devicePixelRatio);
                 container.appendChild(this.renderer.domElement);
 
-                // Studio 3-Point Lighting for clear curvature visualization
                 const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3a3a42, 0.85);
                 hemiLight.position.set(0, 20, 0);
                 this.scene.add(hemiLight);
@@ -897,6 +871,7 @@
                         if (this.editSelectionMode === 'vertex') {
                             const hits = raycaster.intersectObjects(this.vertexMarkers, false);
                             if (hits.length > 0) {
+                                // Pick the vertex closest to the camera among overlapping markers
                                 const marker = hits[0].object;
                                 this.handleVertexClick(marker.userData.vIndex, e.shiftKey, e.altKey);
                             }
@@ -909,7 +884,6 @@
                             }
                         }
                     } else if (this.interactionMode === 'curve') {
-                        // Intersect with active view plane
                         const camDir = new THREE.Vector3();
                         this.camera.getWorldDirection(camDir);
                         const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camDir.negate(), new THREE.Vector3(0, 0, 0));
@@ -922,33 +896,103 @@
 
                 window.addEventListener('keydown', (e) => {
                     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                    const key = e.key.toLowerCase();
+                    this.keysPressed[key] = true;
+
                     if (e.key === 'Tab') {
                         e.preventDefault();
                         const nextMode = this.interactionMode === 'object' ? 'edit' : 'object';
                         document.getElementById('interaction-mode').value = nextMode;
                         this.setInteractionMode(nextMode);
-                    } else if (e.key === 'o' || e.key === 'O') {
+                    } else if (key === 'o') {
                         this.toggleProportionalEdit();
-                    } else if (e.key === 'g' || e.key === 'G') {
+                    } else if (key === 'g') {
                         this.setGizmoMode('translate');
-                    } else if (e.key === 'r' || e.key === 'R') {
+                    } else if (key === 'r') {
                         this.setGizmoMode('rotate');
-                    } else if (e.key === 's' || e.key === 'S') {
-                        this.setGizmoMode('scale');
-                    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    } else if ((e.ctrlKey || e.metaKey) && key === 'z') {
                         e.preventDefault();
                         this.undo();
                     }
                 });
+
+                window.addEventListener('keyup', (e) => {
+                    this.keysPressed[e.key.toLowerCase()] = false;
+                });
+
+                window.addEventListener('blur', () => {
+                    this.keysPressed = {};
+                });
+            }
+
+            // Smooth horizontal/vertical camera pan with A/D (and W/S/Q/E)
+            updateCameraKeyboardPan() {
+                if (this.keysPressed['control'] || this.keysPressed['meta']) return;
+
+                const moveLeft = this.keysPressed['a'] || this.keysPressed['arrowleft'];
+                const moveRight = this.keysPressed['d'] || this.keysPressed['arrowright'];
+                const moveUp = this.keysPressed['w'] || this.keysPressed['arrowup'];
+                const moveDown = this.keysPressed['s'] || this.keysPressed['arrowdown'];
+                const moveIn = this.keysPressed['e'];
+                const moveOut = this.keysPressed['q'];
+
+                if (!moveLeft && !moveRight && !moveUp && !moveDown && !moveIn && !moveOut) return;
+
+                const dist = this.camera.position.distanceTo(this.orbit.target);
+                const speedMult = this.keysPressed['shift'] ? 2.5 : 1.0;
+                const panSpeed = Math.max(0.02, dist * 0.015) * speedMult;
+
+                // Camera local right, up, forward vectors
+                const rightVec = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+                const upVec = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+                const forwardVec = new THREE.Vector3();
+                this.camera.getWorldDirection(forwardVec).normalize();
+
+                const offset = new THREE.Vector3();
+                if (moveLeft) offset.addScaledVector(rightVec, -panSpeed);
+                if (moveRight) offset.addScaledVector(rightVec, panSpeed);
+                if (moveUp) offset.addScaledVector(upVec, panSpeed);
+                if (moveDown) offset.addScaledVector(upVec, -panSpeed);
+                if (moveIn) offset.addScaledVector(forwardVec, panSpeed);
+                if (moveOut) offset.addScaledVector(forwardVec, -panSpeed);
+
+                this.camera.position.add(offset);
+                this.orbit.target.add(offset);
+                if (this.isOrtho) {
+                    this.perspCamera.position.copy(this.camera.position);
+                } else {
+                    this.orthoCamera.position.copy(this.camera.position);
+                }
+            }
+
+            // Dynamically scale red vertex markers based on distance to camera so they remain easy to click at any zoom level
+            updateVertexMarkerScales() {
+                if (this.vertexMarkers.length === 0) return;
+
+                if (this.isOrtho) {
+                    const orthoHeight = (this.orthoCamera.top - this.orthoCamera.bottom) / this.orthoCamera.zoom;
+                    const s = Math.max(0.25, (orthoHeight * 0.14) * this.vertexScreenScale);
+                    for (let i = 0; i < this.vertexMarkers.length; i++) {
+                        this.vertexMarkers[i].scale.set(s, s, s);
+                    }
+                } else {
+                    for (let i = 0; i < this.vertexMarkers.length; i++) {
+                        const m = this.vertexMarkers[i];
+                        const dist = this.camera.position.distanceTo(m.position);
+                        const s = Math.max(0.25, (dist * 0.16) * this.vertexScreenScale);
+                        m.scale.set(s, s, s);
+                    }
+                }
             }
 
             animate() {
                 requestAnimationFrame(() => this.animate());
+                this.updateCameraKeyboardPan();
                 this.orbit.update();
+                this.updateVertexMarkerScales();
                 this.renderer.render(this.scene, this.camera);
             }
 
-            // Compute smooth averaged vertex normals across coincident vertices so curves look silky smooth
             recomputeSmoothNormals(geom) {
                 const pos = geom.attributes.position;
                 geom.computeVertexNormals();
@@ -994,12 +1038,10 @@
                     case 'cone':     rawGeom = new THREE.ConeGeometry(0.8, 1.8, 24); break;
                     case 'torus':    rawGeom = new THREE.TorusGeometry(0.9, 0.3, 16, 32); break;
                     case 'fuselage':
-                        // 16-sided, 8-segment cylinder aligned along Z axis (ideal for aircraft fuselage)
                         rawGeom = new THREE.CylinderGeometry(0.65, 0.65, 5.0, 16, 8, false);
                         rawGeom.rotateX(Math.PI / 2);
                         break;
                     case 'airfoil':
-                        // Streamlined NACA-like airfoil wing cross-section extruded along X
                         const shape = new THREE.Shape();
                         shape.moveTo(0.8, 0);
                         shape.bezierCurveTo(0.8, 0.18, 0.2, 0.22, -1.2, 0.02);
@@ -1143,7 +1185,8 @@
 
                 if (this.editSelectionMode === 'vertex') {
                     const uniqueMap = new Map();
-                    const boxGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+                    // Base unit box size 0.08, dynamically scaled per frame by camera distance
+                    const boxGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
 
                     for (let i = 0; i < pos.count; i++) {
                         const vx = pos.getX(i);
@@ -1167,6 +1210,7 @@
                             uniqueMap.set(key, marker);
                         }
                     }
+                    this.updateVertexMarkerScales();
                 } else if (this.editSelectionMode === 'edge') {
                     const edgeGeo = new THREE.EdgesGeometry(geom, 0.1);
                     const edgeMat = new THREE.LineBasicMaterial({ color: 0xff4444, depthTest: false });
@@ -1224,7 +1268,6 @@
                 return indices;
             }
 
-            // Alt+Click selects an entire cross-section ring (same Z or X plane) for fast fuselage shaping
             handleVertexClick(vIndex, isMulti, isLoop) {
                 if (isLoop) {
                     const pos = this.selectedObj.geometry.attributes.position;
@@ -1300,7 +1343,6 @@
                 const radius = parseFloat(document.getElementById('inp-prop-radius').value) || 1.2;
 
                 if (this.proportionalEdit) {
-                    // Smooth cosine falloff deformation across neighboring vertices
                     for (let i = 0; i < pos.count; i++) {
                         const localV = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
                         const worldV = localV.applyMatrix4(this.selectedObj.matrixWorld);
@@ -1424,7 +1466,6 @@
                 this.attachPivotToSelectedVertices();
             }
 
-            // Smooth Subdivision Surface (Curvature-interpolated 4-way triangle split for sleek aircraft hulls)
             smoothSubdivideMesh() {
                 if (!this.selectedObj) return;
                 this.pushUndo();
@@ -1432,7 +1473,6 @@
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
 
-                // Build neighbor map of unique spatial vertices
                 const keyOf = (v) => `${v.x.toFixed(4)}_${v.y.toFixed(4)}_${v.z.toFixed(4)}`;
                 const neighborMap = new Map();
 
@@ -1455,7 +1495,6 @@
                     }
                 }
 
-                // Loop subdivision vertex relaxation
                 const relaxedPos = new Map();
                 neighborMap.forEach((data, k) => {
                     const n = data.neighbors.size;
@@ -1508,7 +1547,6 @@
                 this.updateHUD();
             }
 
-            // Simple Flat Subdivision (Preserves exact shape while quadrupling polygons)
             subdivideMesh() {
                 if (!this.selectedObj) return;
                 this.pushUndo();
@@ -1547,7 +1585,6 @@
                 this.updateHUD();
             }
 
-            // Laplacian Smoothing pass (relaxes bumpy surfaces into organic curves)
             laplacianSmooth() {
                 if (!this.selectedObj) return;
                 this.pushUndo();
@@ -1592,7 +1629,6 @@
                 if (this.interactionMode === 'edit') this.rebuildEditVisuals();
             }
 
-            // Loop Cut at Axis Plane (Slices triangles crossing the specified plane to add cross-section rings)
             loopCutAtPlane() {
                 if (!this.selectedObj) return;
                 this.pushUndo();
@@ -1613,7 +1649,6 @@
                     ];
                     const d = pts.map(p => getCoord(p) - cutVal);
 
-                    // Check if triangle straddles the cut plane
                     const posPts = [], negPts = [];
                     pts.forEach((p, idx) => (d[idx] >= 0 ? posPts : negPts).push({ p, d: d[idx] }));
 
@@ -1794,7 +1829,6 @@
                 this.updateOutliner();
             }
 
-            // Smooth Bezier/Spline Curve Modeling
             setCurveTraceMode() {
                 document.getElementById('interaction-mode').value = 'object';
                 this.setInteractionMode('object');
@@ -1812,7 +1846,6 @@
                 marker.position.copy(pt);
                 this.curveGroup.add(marker);
 
-                // Draw smooth CatmullRom preview line
                 const oldLine = this.curveGroup.getObjectByName('__curve_preview__');
                 if (oldLine) this.curveGroup.remove(oldLine);
 
@@ -1875,7 +1908,6 @@
                 }
             }
 
-            // Shading & Display
             setShading(type) {
                 if (!this.selectedObj) return;
                 this.selectedObj.material.flatShading = (type === 'flat');
@@ -1934,7 +1966,6 @@
                 }
             }
 
-            // Blueprint Manager (with Position Offset, Scale Calibration, Lock, Visibility)
             initBlueprintPanel() {
                 const box = document.getElementById('blueprint-controls');
                 Object.keys(this.blueprints).forEach(key => {
@@ -2015,7 +2046,6 @@
                 }
             }
 
-            // Outliner & Properties UI
             updateOutliner() {
                 const list = document.getElementById('outliner-list');
                 list.innerHTML = '';
