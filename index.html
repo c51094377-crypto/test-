@@ -455,6 +455,7 @@
                 <div class="dropdown-item" onclick="app.setShading('flat')">フラットシェード (ポリゴン)</div>
                 <div class="dropdown-sep"></div>
                 <div class="dropdown-item" onclick="app.mirrorObject()">ミラー複製 (X軸対称)</div>
+                <div class="dropdown-item" onclick="app.joinAllObjects()">全オブジェクトを1つに結合</div>
                 <div class="dropdown-item" onclick="app.flipNormals()">法線を反転</div>
             </div>
         </div>
@@ -486,8 +487,9 @@
         </div>
 
         <div id="edit-quick-ops" style="display: none; gap: 4px; align-items: center;">
+            <button class="shade-btn" onclick="app.selectZRing()">輪切り断面一括選択</button>
             <button class="shade-btn" onclick="app.smoothSubdivideMesh()">スムーズ細分化</button>
-            <button class="shade-btn" onclick="app.subdivideMesh()">単純細分化</button>
+            <button class="shade-btn" onclick="app.decimateMesh(0.22)" style="border-color:#e67e22; color:#ffbe76;">粗く戻す(間引き)</button>
             <button class="shade-btn" onclick="app.extrudeSelected()">押し出し</button>
             <button class="shade-btn" id="btn-prop-edit" onclick="app.toggleProportionalEdit()">プロポーショナル: OFF</button>
         </div>
@@ -568,6 +570,8 @@
                     <div class="input-row"><label>頂点 X</label><input type="number" id="inp-vtx-x" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Y</label><input type="number" id="inp-vtx-y" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Z</label><input type="number" id="inp-vtx-z" step="0.01" onchange="app.applyVertexCoord()"></div>
+                    <button class="action-btn primary" onclick="app.selectZRing()">同じZ位置の輪切り断面を一括選択</button>
+                    <button class="action-btn" onclick="app.clearVertexSelection()">選択をすべて解除</button>
                     <div style="font-size:11px; color:#999;">※Shift+クリックで複数選択 / Alt+クリックで断面選択</div>
                 </div>
 
@@ -596,6 +600,15 @@
             </div>
 
             <div id="prop-modeling" class="prop-body">
+                <div class="prop-section" style="border-color:#e67e22;">
+                    <div class="prop-section-title" style="color:#ffbe76;">デシメート (細かくしすぎたメッシュを粗く戻す)</div>
+                    <div class="input-row">
+                        <label>結合距離[m]</label>
+                        <input type="number" id="inp-decimate-dist" value="0.22" step="0.05" min="0.02">
+                    </div>
+                    <button class="action-btn" style="background:#8e4b10; border-color:#e67e22;" onclick="app.decimateMesh()">頂点・面を間引いて粗く戻す (実行)</button>
+                </div>
+
                 <div class="prop-section">
                     <div class="prop-section-title">サブディビジョンサーフェス (流線型・曲面化)</div>
                     <button class="action-btn primary" onclick="app.smoothSubdivideMesh()">スムーズ細分化 (角を丸めて4分割)</button>
@@ -629,6 +642,7 @@
                         <input type="number" id="inp-extrude-dist" value="0.3" step="0.05">
                     </div>
                     <button class="action-btn" onclick="app.mirrorObject()">X軸ミラー複製 (左右対称パーツ作成)</button>
+                    <button class="action-btn" onclick="app.joinAllObjects()">全オブジェクトを1つに結合</button>
                     <button class="action-btn" onclick="app.flipNormals()">法線を反転</button>
                 </div>
 
@@ -754,7 +768,6 @@
                 this.initInputEvents();
                 this.initBlueprintPanel();
 
-                // Load from localStorage or default
                 if (!this.loadSession()) {
                     this.addMesh('fuselage');
                 }
@@ -932,13 +945,133 @@
                     this.keysPressed = {};
                 });
 
-                // Auto-save session periodically & before page unload
                 window.addEventListener('beforeunload', () => {
                     this.saveSession();
                 });
             }
 
-            // LocalStorage Auto-Save & Load
+            // Decimate / Weld vertices that are closer than tolerance to simplify overly dense meshes
+            decimateMesh(overrideDist) {
+                if (!this.selectedObj) return;
+                const tol = overrideDist || parseFloat(document.getElementById('inp-decimate-dist').value) || 0.22;
+                this.pushUndo();
+
+                const oldGeom = this.selectedObj.geometry;
+                const pos = oldGeom.attributes.position;
+                const canonicalPts = [];
+
+                const getCanonical = (v) => {
+                    for (let i = 0; i < canonicalPts.length; i++) {
+                        if (canonicalPts[i].distanceTo(v) < tol) {
+                            return canonicalPts[i];
+                        }
+                    }
+                    const c = v.clone();
+                    canonicalPts.push(c);
+                    return c;
+                };
+
+                const newPositions = [];
+                for (let i = 0; i < pos.count; i += 3) {
+                    const v0 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i));
+                    const v1 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i + 1));
+                    const v2 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i + 2));
+
+                    // Skip degenerate triangles that collapsed onto an edge or point
+                    if (v0.distanceToSquared(v1) > 1e-6 &&
+                        v1.distanceToSquared(v2) > 1e-6 &&
+                        v2.distanceToSquared(v0) > 1e-6) {
+                        newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                    }
+                }
+
+                if (newPositions.length < 9) {
+                    alert('結合距離が大きすぎて面が消失しました。結合距離を小さくして再実行してください。');
+                    this.undo();
+                    return;
+                }
+
+                const newGeom = new THREE.BufferGeometry();
+                newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                this.recomputeSmoothNormals(newGeom);
+
+                oldGeom.dispose();
+                this.selectedObj.geometry = newGeom;
+                this.selectedVertexIndices.clear();
+                this.selectedEdgePair = null;
+                this.selectedFaceIndex = -1;
+                this.gizmo.detach();
+
+                this.refreshMeshWireframe(this.selectedObj);
+                if (this.interactionMode === 'edit') this.rebuildEditVisuals();
+                this.updateHUD();
+                this.saveSession();
+            }
+
+            // Select entire Z-cross-section ring of the currently selected vertex (great for B-17G fuselage shaping)
+            selectZRing() {
+                if (!this.selectedObj || this.selectedVertexIndices.size === 0) {
+                    alert('先に輪切り選択したい断面の頂点を1つクリックして選択してください。');
+                    return;
+                }
+                const firstIdx = Array.from(this.selectedVertexIndices)[0];
+                const pos = this.selectedObj.geometry.attributes.position;
+                const targetZ = pos.getZ(firstIdx);
+
+                this.selectedVertexIndices.clear();
+                for (let i = 0; i < pos.count; i++) {
+                    if (Math.abs(pos.getZ(i) - targetZ) < 0.05) {
+                        this.selectedVertexIndices.add(i);
+                    }
+                }
+                this.rebuildEditVisuals();
+                this.attachPivotToSelectedVertices();
+            }
+
+            clearVertexSelection() {
+                this.selectedVertexIndices.clear();
+                this.gizmo.detach();
+                this.rebuildEditVisuals();
+                document.getElementById('status-right').innerText = '選択頂点数: 0';
+            }
+
+            // Join all objects in scene into one unified mesh
+            joinAllObjects() {
+                if (this.objects.length < 2) {
+                    alert('結合するには2つ以上のオブジェクトが必要です。');
+                    return;
+                }
+                const mergedPositions = [];
+                this.objects.forEach(obj => {
+                    obj.updateMatrixWorld();
+                    const pos = obj.geometry.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+                        mergedPositions.push(v.x, v.y, v.z);
+                    }
+                });
+
+                const geom = new THREE.BufferGeometry();
+                geom.setAttribute('position', new THREE.Float32BufferAttribute(mergedPositions, 3));
+                this.recomputeSmoothNormals(geom);
+
+                const baseMat = this.selectedObj ? this.selectedObj.material.clone() : this.objects[0].material.clone();
+                const mergedMesh = new THREE.Mesh(geom, baseMat);
+                mergedMesh.name = 'B17G_Combined';
+
+                this.gizmo.detach();
+                this.clearEditVisuals();
+                this.objects.forEach(o => this.scene.remove(o));
+                this.objects = [mergedMesh];
+                this.scene.add(mergedMesh);
+
+                this.refreshMeshWireframe(mergedMesh);
+                this.selectObject(mergedMesh);
+                this.updateOutliner();
+                this.updateHUD();
+                this.saveSession();
+            }
+
             saveSession() {
                 try {
                     const sceneData = this.objects.map(obj => {
