@@ -488,6 +488,7 @@
 
         <div id="edit-quick-ops" style="display: none; gap: 4px; align-items: center;">
             <button class="shade-btn" onclick="app.selectZRing()">輪切り断面一括選択</button>
+            <button class="shade-btn" onclick="app.loopCutAtSelectedVertex()" style="border-color:#3b72b8; color:#7cc2ff;">選択位置で輪切り分割</button>
             <button class="shade-btn" onclick="app.smoothSubdivideMesh()">スムーズ細分化</button>
             <button class="shade-btn" onclick="app.decimateMesh(0.22)" style="border-color:#e67e22; color:#ffbe76;">粗く戻す(間引き)</button>
             <button class="shade-btn" onclick="app.extrudeSelected()">押し出し</button>
@@ -571,6 +572,7 @@
                     <div class="input-row"><label>頂点 Y</label><input type="number" id="inp-vtx-y" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Z</label><input type="number" id="inp-vtx-z" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <button class="action-btn primary" onclick="app.selectZRing()">同じZ位置の輪切り断面を一括選択</button>
+                    <button class="action-btn" onclick="app.loopCutAtSelectedVertex()">選択頂点の位置で輪切り断面を分割</button>
                     <button class="action-btn" onclick="app.clearVertexSelection()">選択をすべて解除</button>
                     <div style="font-size:11px; color:#999;">※Shift+クリックで複数選択 / Alt+クリックで断面選択</div>
                 </div>
@@ -617,7 +619,7 @@
                 </div>
 
                 <div class="prop-section">
-                    <div class="prop-section-title">ループカット＆断面追加</div>
+                    <div class="prop-section-title">ループカット＆輪切り断面分割</div>
                     <div class="input-row">
                         <label>切断軸</label>
                         <select id="sel-cut-axis">
@@ -630,7 +632,12 @@
                         <label>切断位置</label>
                         <input type="number" id="inp-cut-pos" value="0.0" step="0.1">
                     </div>
-                    <button class="action-btn" onclick="app.loopCutAtPlane()">指定位置でループカット実行</button>
+                    <button class="action-btn" onclick="app.loopCutAtPlane()">指定位置で1箇所輪切り分割</button>
+                    <div class="input-row" style="margin-top:4px;">
+                        <label>一括分割数</label>
+                        <input type="number" id="inp-multi-cut-count" value="4" min="2" max="32" step="1">
+                    </div>
+                    <button class="action-btn primary" onclick="app.multiLoopCut()">指定分割数で等間隔に輪切り分割</button>
                 </div>
 
                 <div class="prop-section">
@@ -950,7 +957,93 @@
                 });
             }
 
-            // Decimate / Weld vertices that are closer than tolerance to simplify overly dense meshes
+            // Cut cross-section directly at the currently selected vertex's Z coordinate
+            loopCutAtSelectedVertex() {
+                if (!this.selectedObj || this.selectedVertexIndices.size === 0) {
+                    alert('輪切り分割したい位置にある頂点を1つクリックして選択してください。');
+                    return;
+                }
+                const firstIdx = Array.from(this.selectedVertexIndices)[0];
+                const pos = this.selectedObj.geometry.attributes.position;
+                const targetZ = pos.getZ(firstIdx);
+
+                document.getElementById('sel-cut-axis').value = 'z';
+                document.getElementById('inp-cut-pos').value = targetZ.toFixed(3);
+                this.loopCutAtPlane();
+            }
+
+            // Split the entire object evenly into N cross-sections along the chosen axis
+            multiLoopCut() {
+                if (!this.selectedObj) return;
+                const axis = document.getElementById('sel-cut-axis').value;
+                const count = Math.max(2, Math.min(32, parseInt(document.getElementById('inp-multi-cut-count').value) || 4));
+                this.pushUndo();
+
+                this.selectedObj.geometry.computeBoundingBox();
+                const bb = this.selectedObj.geometry.boundingBox;
+                const minVal = axis === 'x' ? bb.min.x : (axis === 'y' ? bb.min.y : bb.min.z);
+                const maxVal = axis === 'x' ? bb.max.x : (axis === 'y' ? bb.max.y : bb.max.z);
+                const span = maxVal - minVal;
+
+                if (span < 1e-4) return;
+
+                const getCoord = (v) => axis === 'x' ? v.x : (axis === 'y' ? v.y : v.z);
+
+                for (let step = 1; step < count; step++) {
+                    const cutVal = minVal + (span * step) / count;
+                    const oldGeom = this.selectedObj.geometry;
+                    const pos = oldGeom.attributes.position;
+                    const newPositions = [];
+
+                    for (let i = 0; i < pos.count; i += 3) {
+                        const pts = [
+                            new THREE.Vector3().fromBufferAttribute(pos, i),
+                            new THREE.Vector3().fromBufferAttribute(pos, i + 1),
+                            new THREE.Vector3().fromBufferAttribute(pos, i + 2)
+                        ];
+                        const d = pts.map(p => getCoord(p) - cutVal);
+
+                        const posPts = [], negPts = [];
+                        pts.forEach((p, idx) => (d[idx] >= 0 ? posPts : negPts).push({ p, d: d[idx] }));
+
+                        if (posPts.length === 0 || negPts.length === 0) {
+                            newPositions.push(pts[0].x, pts[0].y, pts[0].z, pts[1].x, pts[1].y, pts[1].z, pts[2].x, pts[2].y, pts[2].z);
+                        } else if (posPts.length === 1 && negPts.length === 2) {
+                            const A = posPts[0], B = negPts[0], C = negPts[1];
+                            const tAB = A.d / (A.d - B.d);
+                            const tAC = A.d / (A.d - C.d);
+                            const iAB = new THREE.Vector3().lerpVectors(A.p, B.p, tAB);
+                            const iAC = new THREE.Vector3().lerpVectors(A.p, C.p, tAC);
+                            newPositions.push(A.p.x, A.p.y, A.p.z, iAB.x, iAB.y, iAB.z, iAC.x, iAC.y, iAC.z);
+                            newPositions.push(iAB.x, iAB.y, iAB.z, B.p.x, B.p.y, B.p.z, C.p.x, C.p.y, C.p.z);
+                            newPositions.push(iAB.x, iAB.y, iAB.z, C.p.x, C.p.y, C.p.z, iAC.x, iAC.y, iAC.z);
+                        } else if (negPts.length === 1 && posPts.length === 2) {
+                            const A = negPts[0], B = posPts[0], C = posPts[1];
+                            const tAB = A.d / (A.d - B.d);
+                            const tAC = A.d / (A.d - C.d);
+                            const iAB = new THREE.Vector3().lerpVectors(A.p, B.p, tAB);
+                            const iAC = new THREE.Vector3().lerpVectors(A.p, C.p, tAC);
+                            newPositions.push(A.p.x, A.p.y, A.p.z, iAB.x, iAB.y, iAB.z, iAC.x, iAC.y, iAC.z);
+                            newPositions.push(iAB.x, iAB.y, iAB.z, B.p.x, B.p.y, B.p.z, C.p.x, C.p.y, C.p.z);
+                            newPositions.push(iAB.x, iAB.y, iAB.z, C.p.x, C.p.y, C.p.z, iAC.x, iAC.y, iAC.z);
+                        }
+                    }
+
+                    const newGeom = new THREE.BufferGeometry();
+                    newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                    oldGeom.dispose();
+                    this.selectedObj.geometry = newGeom;
+                }
+
+                this.recomputeSmoothNormals(this.selectedObj.geometry);
+                this.selectedVertexIndices.clear();
+                this.gizmo.detach();
+                this.refreshMeshWireframe(this.selectedObj);
+                if (this.interactionMode === 'edit') this.rebuildEditVisuals();
+                this.updateHUD();
+                this.saveSession();
+            }
+
             decimateMesh(overrideDist) {
                 if (!this.selectedObj) return;
                 const tol = overrideDist || parseFloat(document.getElementById('inp-decimate-dist').value) || 0.22;
@@ -977,7 +1070,6 @@
                     const v1 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i + 1));
                     const v2 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i + 2));
 
-                    // Skip degenerate triangles that collapsed onto an edge or point
                     if (v0.distanceToSquared(v1) > 1e-6 &&
                         v1.distanceToSquared(v2) > 1e-6 &&
                         v2.distanceToSquared(v0) > 1e-6) {
@@ -1008,7 +1100,6 @@
                 this.saveSession();
             }
 
-            // Select entire Z-cross-section ring of the currently selected vertex (great for B-17G fuselage shaping)
             selectZRing() {
                 if (!this.selectedObj || this.selectedVertexIndices.size === 0) {
                     alert('先に輪切り選択したい断面の頂点を1つクリックして選択してください。');
@@ -1035,7 +1126,6 @@
                 document.getElementById('status-right').innerText = '選択頂点数: 0';
             }
 
-            // Join all objects in scene into one unified mesh
             joinAllObjects() {
                 if (this.objects.length < 2) {
                     alert('結合するには2つ以上のオブジェクトが必要です。');
