@@ -8,8 +8,10 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
     <style>
         :root {
             --bg-dark: #1d1d1d;
@@ -417,8 +419,8 @@
             <div class="dropdown-menu">
                 <div class="dropdown-item" onclick="app.newScene()">新規シーン</div>
                 <div class="dropdown-sep"></div>
-                <div class="dropdown-item" onclick="app.openModal('modal-import')">インポート (OBJ / STL)</div>
-                <div class="dropdown-item" onclick="app.openModal('modal-export')">エクスポート (OBJ / STL)</div>
+                <div class="dropdown-item" onclick="app.openModal('modal-import')">インポート (OBJ / STL / GLB)</div>
+                <div class="dropdown-item" onclick="app.openModal('modal-export')">エクスポート (OBJ / STL / GLB)</div>
                 <div class="dropdown-sep"></div>
                 <div class="dropdown-item" onclick="app.manualSaveSession()" style="color:#4ec9b0; font-weight:bold;">手動でストレージ保存</div>
             </div>
@@ -489,6 +491,7 @@
         <div id="edit-quick-ops" style="display: none; gap: 4px; align-items: center;">
             <button class="shade-btn" onclick="app.selectZRing()">輪切り断面一括選択</button>
             <button class="shade-btn" onclick="app.loopCutAtSelectedVertex()" style="border-color:#3b72b8; color:#7cc2ff;">選択位置で輪切り分割</button>
+            <button class="shade-btn" onclick="app.addCrossSectionRings(8)" style="border-color:#2ecc71; color:#a3f7bf;">輪切り断面+8追加</button>
             <button class="shade-btn" onclick="app.smoothSubdivideMesh()">スムーズ細分化</button>
             <button class="shade-btn" onclick="app.decimateMesh(0.22)" style="border-color:#e67e22; color:#ffbe76;">粗く戻す(間引き)</button>
             <button class="shade-btn" onclick="app.extrudeSelected()">押し出し</button>
@@ -635,7 +638,7 @@
                     <button class="action-btn" onclick="app.loopCutAtPlane()">指定位置で1箇所輪切り分割</button>
                     <div class="input-row" style="margin-top:4px;">
                         <label>一括分割数</label>
-                        <input type="number" id="inp-multi-cut-count" value="4" min="2" max="32" step="1">
+                        <input type="number" id="inp-multi-cut-count" value="16" min="2" max="128" step="1">
                     </div>
                     <button class="action-btn primary" onclick="app.multiLoopCut()">指定分割数で等間隔に輪切り分割</button>
                 </div>
@@ -695,8 +698,8 @@
 
     <div id="modal-import" class="modal-bg">
         <div class="modal-win">
-            <div style="font-weight:bold; color:#fff; font-size:14px;">3Dモデル インポート (OBJ / STL)</div>
-            <input type="file" id="file-import-input" accept=".obj,.stl">
+            <div style="font-weight:bold; color:#fff; font-size:14px;">3Dモデル インポート (OBJ / STL / GLB)</div>
+            <input type="file" id="file-import-input" accept=".obj,.stl,.glb,.gltf">
             <div style="display:flex; justify-content:flex-end; gap:8px;">
                 <button class="shade-btn" onclick="app.closeModal('modal-import')">キャンセル</button>
                 <button class="shade-btn active" onclick="app.runImport()">読み込む</button>
@@ -710,6 +713,7 @@
             <div class="input-row">
                 <label>出力形式</label>
                 <select id="sel-export-type">
+                    <option value="glb">GLB (バイナリ glTF .glb)</option>
                     <option value="obj">Wavefront OBJ (.obj)</option>
                     <option value="stl">STL (.stl)</option>
                 </select>
@@ -957,7 +961,13 @@
                 });
             }
 
-            // Cut cross-section directly at the currently selected vertex's Z coordinate
+            addCrossSectionRings(extraCount) {
+                if (!this.selectedObj) return;
+                document.getElementById('sel-cut-axis').value = 'z';
+                document.getElementById('inp-multi-cut-count').value = extraCount || 8;
+                this.multiLoopCut();
+            }
+
             loopCutAtSelectedVertex() {
                 if (!this.selectedObj || this.selectedVertexIndices.size === 0) {
                     alert('輪切り分割したい位置にある頂点を1つクリックして選択してください。');
@@ -972,11 +982,10 @@
                 this.loopCutAtPlane();
             }
 
-            // Split the entire object evenly into N cross-sections along the chosen axis
             multiLoopCut() {
                 if (!this.selectedObj) return;
                 const axis = document.getElementById('sel-cut-axis').value;
-                const count = Math.max(2, Math.min(32, parseInt(document.getElementById('inp-multi-cut-count').value) || 4));
+                const count = Math.max(2, Math.min(128, parseInt(document.getElementById('inp-multi-cut-count').value) || 16));
                 this.pushUndo();
 
                 this.selectedObj.geometry.computeBoundingBox();
@@ -1338,11 +1347,11 @@
                     case 'circle':   rawGeom = new THREE.CircleGeometry(1, 24); break;
                     case 'uvsphere': rawGeom = new THREE.SphereGeometry(1, 24, 16); break;
                     case 'icosphere':rawGeom = new THREE.IcosahedronGeometry(1, 2); break;
-                    case 'cylinder': rawGeom = new THREE.CylinderGeometry(0.7, 0.7, 2.0, 20, 4); break;
+                    case 'cylinder': rawGeom = new THREE.CylinderGeometry(0.7, 0.7, 2.0, 20, 12); break;
                     case 'cone':     rawGeom = new THREE.ConeGeometry(0.8, 1.8, 24); break;
                     case 'torus':    rawGeom = new THREE.TorusGeometry(0.9, 0.3, 16, 32); break;
                     case 'fuselage':
-                        rawGeom = new THREE.CylinderGeometry(0.65, 0.65, 5.0, 16, 8, false);
+                        rawGeom = new THREE.CylinderGeometry(0.65, 0.65, 5.0, 24, 24, false);
                         rawGeom.rotateX(Math.PI / 2);
                         break;
                     case 'airfoil':
@@ -2533,10 +2542,9 @@
                 const inp = document.getElementById('file-import-input');
                 if (!inp.files || !inp.files[0]) return;
                 const file = inp.files[0];
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const loader = new THREE.OBJLoader();
-                    const group = loader.parse(e.target.result);
+                const ext = file.name.split('.').pop().toLowerCase();
+
+                const addLoadedGroup = (group) => {
                     group.traverse(child => {
                         if (child.isMesh) {
                             const geom = this.prepareEditableGeometry(child.geometry);
@@ -2553,15 +2561,63 @@
                     this.closeModal('modal-import');
                     this.saveSession();
                 };
-                reader.readAsText(file);
+
+                if (ext === 'glb' || ext === 'gltf') {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const loader = new THREE.GLTFLoader();
+                        loader.parse(e.target.result, '', (gltf) => {
+                            addLoadedGroup(gltf.scene);
+                        }, (err) => {
+                            alert('GLBファイルの読み込みに失敗しました: ' + err);
+                        });
+                    };
+                    reader.readAsArrayBuffer(file);
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const loader = new THREE.OBJLoader();
+                        const group = loader.parse(e.target.result);
+                        addLoadedGroup(group);
+                    };
+                    reader.readAsText(file);
+                }
             }
 
             runExport() {
+                if (this.objects.length === 0) {
+                    alert('エクスポートするオブジェクトがありません。');
+                    return;
+                }
+                const fmt = document.getElementById('sel-export-type').value;
+
+                if (fmt === 'glb') {
+                    const exportGroup = new THREE.Group();
+                    this.objects.forEach(obj => {
+                        const cleanMesh = new THREE.Mesh(obj.geometry, obj.material);
+                        cleanMesh.name = obj.name;
+                        cleanMesh.position.copy(obj.position);
+                        cleanMesh.rotation.copy(obj.rotation);
+                        cleanMesh.scale.copy(obj.scale);
+                        exportGroup.add(cleanMesh);
+                    });
+                    const exporter = new THREE.GLTFExporter();
+                    const baseName = this.selectedObj ? this.selectedObj.name : 'B17G_Model';
+                    exporter.parse(exportGroup, (result) => {
+                        if (result instanceof ArrayBuffer) {
+                            this.triggerDownload(result, `${baseName}.glb`, 'model/gltf-binary');
+                        } else {
+                            this.triggerDownload(JSON.stringify(result), `${baseName}.gltf`, 'application/json');
+                        }
+                        this.closeModal('modal-export');
+                    }, { binary: true });
+                    return;
+                }
+
                 if (!this.selectedObj) {
                     alert('エクスポートするオブジェクトを選択してください。');
                     return;
                 }
-                const fmt = document.getElementById('sel-export-type').value;
                 const exportMesh = new THREE.Mesh(this.selectedObj.geometry, this.selectedObj.material);
                 exportMesh.position.copy(this.selectedObj.position);
                 exportMesh.rotation.copy(this.selectedObj.rotation);
