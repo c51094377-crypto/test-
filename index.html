@@ -680,7 +680,7 @@
                     <div class="input-row"><label>ベースカラー</label><input type="color" id="inp-mat-color" value="#b8bcc0" onchange="app.updateMaterial()"></div>
                     <div class="input-row"><label>メタリック</label><input type="range" id="inp-mat-metal" min="0" max="1" step="0.05" value="0.35" onchange="app.updateMaterial()"></div>
                     <div class="input-row"><label>粗さ</label><input type="range" id="inp-mat-rough" min="0" max="1" step="0.05" value="0.35" onchange="app.updateMaterial()"></div>
-                    <div class="input-row"><label>不透明度</label><input type="range" id="inp-mat-opac" min="0.1" max="1" step="0.05" value="1" onchange="app.updateMaterial()"></div>
+                    <div class="input-row"><label>不透明度</label><input type="range" id="inp-mat-opac" min="0.05" max="1" step="0.05" value="1" onchange="app.updateMaterial()"></div>
                 </div>
                 <div class="prop-section">
                     <div class="prop-section-title">シェーディング</div>
@@ -736,6 +736,7 @@
                 this.renderer = null;
                 this.orbit = null;
                 this.gizmo = null;
+                this.envMap = null;
 
                 this.objects = [];
                 this.selectedObj = null;
@@ -786,6 +787,34 @@
                 this.animate();
             }
 
+            createStudioEnvMap() {
+                const size = 128;
+                const faces = [];
+                const colors = [
+                    ['#8ca6c8', '#3c4552'],
+                    ['#7d96b8', '#38404d'],
+                    ['#b8d0eb', '#6e85a3'],
+                    ['#2a2e35', '#1a1c20'],
+                    ['#9bb4d4', '#424b59'],
+                    ['#849ec0', '#3a424f']
+                ];
+                for (let f = 0; f < 6; f++) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    const grad = ctx.createLinearGradient(0, 0, 0, size);
+                    grad.addColorStop(0, colors[f][0]);
+                    grad.addColorStop(1, colors[f][1]);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, size, size);
+                    faces.push(canvas);
+                }
+                const cubeTex = new THREE.CubeTexture(faces);
+                cubeTex.needsUpdate = true;
+                return cubeTex;
+            }
+
             initThree() {
                 const container = document.getElementById('viewport');
                 const w = container.clientWidth;
@@ -793,6 +822,8 @@
 
                 this.scene = new THREE.Scene();
                 this.scene.background = new THREE.Color(0x1d1d1d);
+                this.envMap = this.createStudioEnvMap();
+                this.scene.environment = this.envMap;
 
                 this.perspCamera = new THREE.PerspectiveCamera(45, w / h, 0.05, 1000);
                 this.perspCamera.position.set(5, 3.5, 6);
@@ -804,20 +835,23 @@
 
                 this.camera = this.perspCamera;
 
-                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
                 this.renderer.setSize(w, h);
                 this.renderer.setPixelRatio(window.devicePixelRatio);
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.1;
                 container.appendChild(this.renderer.domElement);
 
-                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3a3a42, 0.85);
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x44444c, 1.0);
                 hemiLight.position.set(0, 20, 0);
                 this.scene.add(hemiLight);
 
-                const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+                const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
                 keyLight.position.set(8, 14, 10);
                 this.scene.add(keyLight);
 
-                const rimLight = new THREE.DirectionalLight(0x99bbff, 0.45);
+                const rimLight = new THREE.DirectionalLight(0xcce0ff, 0.65);
                 rimLight.position.set(-8, -6, -10);
                 this.scene.add(rimLight);
 
@@ -1002,7 +1036,14 @@
                     const cutVal = minVal + (span * step) / count;
                     const oldGeom = this.selectedObj.geometry;
                     const pos = oldGeom.attributes.position;
+                    const uv = oldGeom.attributes.uv;
                     const newPositions = [];
+                    const newUVs = [];
+
+                    const pushTri = (p0, p1, p2, u0, u1, u2) => {
+                        newPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+                        if (uv) newUVs.push(u0.x, u0.y, u1.x, u1.y, u2.x, u2.y);
+                    };
 
                     for (let i = 0; i < pos.count; i += 3) {
                         const pts = [
@@ -1010,36 +1051,48 @@
                             new THREE.Vector3().fromBufferAttribute(pos, i + 1),
                             new THREE.Vector3().fromBufferAttribute(pos, i + 2)
                         ];
-                        const d = pts.map(p => getCoord(p) - cutVal);
+                        const uvs = uv ? [
+                            new THREE.Vector2().fromBufferAttribute(uv, i),
+                            new THREE.Vector2().fromBufferAttribute(uv, i + 1),
+                            new THREE.Vector2().fromBufferAttribute(uv, i + 2)
+                        ] : [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()];
 
+                        const d = pts.map(p => getCoord(p) - cutVal);
                         const posPts = [], negPts = [];
-                        pts.forEach((p, idx) => (d[idx] >= 0 ? posPts : negPts).push({ p, d: d[idx] }));
+                        pts.forEach((p, idx) => (d[idx] >= 0 ? posPts : negPts).push({ p, u: uvs[idx], d: d[idx] }));
 
                         if (posPts.length === 0 || negPts.length === 0) {
-                            newPositions.push(pts[0].x, pts[0].y, pts[0].z, pts[1].x, pts[1].y, pts[1].z, pts[2].x, pts[2].y, pts[2].z);
+                            pushTri(pts[0], pts[1], pts[2], uvs[0], uvs[1], uvs[2]);
                         } else if (posPts.length === 1 && negPts.length === 2) {
                             const A = posPts[0], B = negPts[0], C = negPts[1];
                             const tAB = A.d / (A.d - B.d);
                             const tAC = A.d / (A.d - C.d);
                             const iAB = new THREE.Vector3().lerpVectors(A.p, B.p, tAB);
                             const iAC = new THREE.Vector3().lerpVectors(A.p, C.p, tAC);
-                            newPositions.push(A.p.x, A.p.y, A.p.z, iAB.x, iAB.y, iAB.z, iAC.x, iAC.y, iAC.z);
-                            newPositions.push(iAB.x, iAB.y, iAB.z, B.p.x, B.p.y, B.p.z, C.p.x, C.p.y, C.p.z);
-                            newPositions.push(iAB.x, iAB.y, iAB.z, C.p.x, C.p.y, C.p.z, iAC.x, iAC.y, iAC.z);
+                            const uAB = new THREE.Vector2().lerpVectors(A.u, B.u, tAB);
+                            const uAC = new THREE.Vector2().lerpVectors(A.u, C.u, tAC);
+                            pushTri(A.p, iAB, iAC, A.u, uAB, uAC);
+                            pushTri(iAB, B.p, C.p, uAB, B.u, C.u);
+                            pushTri(iAB, C.p, iAC, uAB, C.u, uAC);
                         } else if (negPts.length === 1 && posPts.length === 2) {
                             const A = negPts[0], B = posPts[0], C = posPts[1];
                             const tAB = A.d / (A.d - B.d);
                             const tAC = A.d / (A.d - C.d);
                             const iAB = new THREE.Vector3().lerpVectors(A.p, B.p, tAB);
                             const iAC = new THREE.Vector3().lerpVectors(A.p, C.p, tAC);
-                            newPositions.push(A.p.x, A.p.y, A.p.z, iAB.x, iAB.y, iAB.z, iAC.x, iAC.y, iAC.z);
-                            newPositions.push(iAB.x, iAB.y, iAB.z, B.p.x, B.p.y, B.p.z, C.p.x, C.p.y, C.p.z);
-                            newPositions.push(iAB.x, iAB.y, iAB.z, C.p.x, C.p.y, C.p.z, iAC.x, iAC.y, iAC.z);
+                            const uAB = new THREE.Vector2().lerpVectors(A.u, B.u, tAB);
+                            const uAC = new THREE.Vector2().lerpVectors(A.u, C.u, tAC);
+                            pushTri(A.p, iAB, iAC, A.u, uAB, uAC);
+                            pushTri(iAB, B.p, C.p, uAB, B.u, C.u);
+                            pushTri(iAB, C.p, iAC, uAB, C.u, uAC);
                         }
                     }
 
                     const newGeom = new THREE.BufferGeometry();
                     newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                    if (uv && newUVs.length > 0) {
+                        newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                    }
                     oldGeom.dispose();
                     this.selectedObj.geometry = newGeom;
                 }
@@ -1060,6 +1113,7 @@
 
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
+                const uv = oldGeom.attributes.uv;
                 const canonicalPts = [];
 
                 const getCanonical = (v) => {
@@ -1074,6 +1128,7 @@
                 };
 
                 const newPositions = [];
+                const newUVs = [];
                 for (let i = 0; i < pos.count; i += 3) {
                     const v0 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i));
                     const v1 = getCanonical(new THREE.Vector3().fromBufferAttribute(pos, i + 1));
@@ -1083,6 +1138,13 @@
                         v1.distanceToSquared(v2) > 1e-6 &&
                         v2.distanceToSquared(v0) > 1e-6) {
                         newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                        if (uv) {
+                            newUVs.push(
+                                uv.getX(i), uv.getY(i),
+                                uv.getX(i+1), uv.getY(i+1),
+                                uv.getX(i+2), uv.getY(i+2)
+                            );
+                        }
                     }
                 }
 
@@ -1094,6 +1156,9 @@
 
                 const newGeom = new THREE.BufferGeometry();
                 newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                if (uv && newUVs.length > 0) {
+                    newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                }
                 this.recomputeSmoothNormals(newGeom);
 
                 oldGeom.dispose();
@@ -1141,17 +1206,30 @@
                     return;
                 }
                 const mergedPositions = [];
+                const mergedUVs = [];
+                let hasUV = false;
+
                 this.objects.forEach(obj => {
                     obj.updateMatrixWorld();
                     const pos = obj.geometry.attributes.position;
+                    const uv = obj.geometry.attributes.uv;
+                    if (uv) hasUV = true;
                     for (let i = 0; i < pos.count; i++) {
                         const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
                         mergedPositions.push(v.x, v.y, v.z);
+                        if (uv) {
+                            mergedUVs.push(uv.getX(i), uv.getY(i));
+                        } else {
+                            mergedUVs.push(0, 0);
+                        }
                     }
                 });
 
                 const geom = new THREE.BufferGeometry();
                 geom.setAttribute('position', new THREE.Float32BufferAttribute(mergedPositions, 3));
+                if (hasUV) {
+                    geom.setAttribute('uv', new THREE.Float32BufferAttribute(mergedUVs, 2));
+                }
                 this.recomputeSmoothNormals(geom);
 
                 const baseMat = this.selectedObj ? this.selectedObj.material.clone() : this.objects[0].material.clone();
@@ -1173,6 +1251,9 @@
 
             saveSession() {
                 try {
+                    const hasTextures = this.objects.some(o => o.material && (o.material.map || o.material.normalMap));
+                    if (hasTextures) return;
+
                     const sceneData = this.objects.map(obj => {
                         const posAttr = obj.geometry.attributes.position;
                         const positions = posAttr ? Array.from(posAttr.array) : [];
@@ -1182,14 +1263,17 @@
                             position: [obj.position.x, obj.position.y, obj.position.z],
                             rotation: [obj.rotation.x, obj.rotation.y, obj.rotation.z],
                             scale: [obj.scale.x, obj.scale.y, obj.scale.z],
-                            color: obj.material.color.getHexString(),
-                            metalness: obj.material.metalness,
-                            roughness: obj.material.roughness
+                            color: obj.material.color ? obj.material.color.getHexString() : 'b8bcc0',
+                            metalness: obj.material.metalness ?? 0.35,
+                            roughness: obj.material.roughness ?? 0.35
                         };
                     });
-                    localStorage.setItem('vertexforge_autosave_v1', JSON.stringify(sceneData));
+                    const serialized = JSON.stringify(sceneData);
+                    if (serialized.length < 4000000) {
+                        localStorage.setItem('vertexforge_autosave_v1', serialized);
+                    }
                 } catch (e) {
-                    console.warn('Auto-save storage quota exceeded or unavailable', e);
+                    console.warn('Auto-save skipped:', e);
                 }
             }
 
@@ -1209,6 +1293,7 @@
                             color: '#' + (item.color || 'b8bcc0'),
                             roughness: item.roughness ?? 0.35,
                             metalness: item.metalness ?? 0.35,
+                            envMap: this.envMap,
                             side: THREE.DoubleSide,
                             flatShading: false
                         });
@@ -1238,7 +1323,7 @@
 
             manualSaveSession() {
                 this.saveSession();
-                alert('現在の作業状態をブラウザのストレージに保存しました。Safariを閉じても自動復元されます。');
+                alert('現在の作業状態をブラウザのストレージに保存しました。');
             }
 
             updateCameraKeyboardPan() {
@@ -1335,7 +1420,9 @@
 
             prepareEditableGeometry(rawGeom) {
                 const geom = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom.clone();
-                this.recomputeSmoothNormals(geom);
+                if (!geom.attributes.normal) {
+                    this.recomputeSmoothNormals(geom);
+                }
                 return geom;
             }
 
@@ -1369,10 +1456,12 @@
                 }
 
                 const geom = this.prepareEditableGeometry(rawGeom);
+                this.recomputeSmoothNormals(geom);
                 const mat = new THREE.MeshStandardMaterial({
                     color: 0xb8bcc0,
                     roughness: 0.35,
                     metalness: 0.35,
+                    envMap: this.envMap,
                     side: THREE.DoubleSide,
                     flatShading: false
                 });
@@ -1417,6 +1506,7 @@
                         this.rebuildEditVisuals();
                     }
                     this.syncTransformInputs();
+                    this.syncMaterialInputs();
                     document.getElementById('status-right').innerText = `選択: ${obj.name}`;
                 } else {
                     this.gizmo.detach();
@@ -1425,6 +1515,15 @@
                 }
                 this.updateOutliner();
                 this.updateHUD();
+            }
+
+            syncMaterialInputs() {
+                if (!this.selectedObj || !this.selectedObj.material) return;
+                const m = this.selectedObj.material;
+                if (m.color) document.getElementById('inp-mat-color').value = '#' + m.color.getHexString();
+                if (m.metalness !== undefined) document.getElementById('inp-mat-metal').value = m.metalness;
+                if (m.roughness !== undefined) document.getElementById('inp-mat-rough').value = m.roughness;
+                if (m.opacity !== undefined) document.getElementById('inp-mat-opac').value = m.opacity;
             }
 
             setInteractionMode(mode) {
@@ -1787,6 +1886,7 @@
 
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
+                const uv = oldGeom.attributes.uv;
 
                 const keyOf = (v) => `${v.x.toFixed(4)}_${v.y.toFixed(4)}_${v.z.toFixed(4)}`;
                 const neighborMap = new Map();
@@ -1825,6 +1925,7 @@
                 });
 
                 const newPositions = [];
+                const newUVs = [];
                 for (let i = 0; i < pos.count; i += 3) {
                     const raw0 = new THREE.Vector3().fromBufferAttribute(pos, i);
                     const raw1 = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
@@ -1842,10 +1943,27 @@
                     newPositions.push(m01.x, m01.y, m01.z, v1.x, v1.y, v1.z, m12.x, m12.y, m12.z);
                     newPositions.push(m20.x, m20.y, m20.z, m12.x, m12.y, m12.z, v2.x, v2.y, v2.z);
                     newPositions.push(m01.x, m01.y, m01.z, m12.x, m12.y, m12.z, m20.x, m20.y, m20.z);
+
+                    if (uv) {
+                        const u0 = new THREE.Vector2().fromBufferAttribute(uv, i);
+                        const u1 = new THREE.Vector2().fromBufferAttribute(uv, i + 1);
+                        const u2 = new THREE.Vector2().fromBufferAttribute(uv, i + 2);
+                        const um01 = new THREE.Vector2().addVectors(u0, u1).multiplyScalar(0.5);
+                        const um12 = new THREE.Vector2().addVectors(u1, u2).multiplyScalar(0.5);
+                        const um20 = new THREE.Vector2().addVectors(u2, u0).multiplyScalar(0.5);
+
+                        newUVs.push(u0.x, u0.y, um01.x, um01.y, um20.x, um20.y);
+                        newUVs.push(um01.x, um01.y, u1.x, u1.y, um12.x, um12.y);
+                        newUVs.push(um20.x, um20.y, um12.x, um12.y, u2.x, u2.y);
+                        newUVs.push(um01.x, um01.y, um12.x, um12.y, um20.x, um20.y);
+                    }
                 }
 
                 const newGeom = new THREE.BufferGeometry();
                 newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                if (uv && newUVs.length > 0) {
+                    newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                }
                 this.recomputeSmoothNormals(newGeom);
 
                 oldGeom.dispose();
@@ -1869,7 +1987,9 @@
 
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
+                const uv = oldGeom.attributes.uv;
                 const newPositions = [];
+                const newUVs = [];
 
                 for (let i = 0; i < pos.count; i += 3) {
                     const v0 = new THREE.Vector3().fromBufferAttribute(pos, i);
@@ -1884,10 +2004,27 @@
                     newPositions.push(m01.x, m01.y, m01.z, v1.x, v1.y, v1.z, m12.x, m12.y, m12.z);
                     newPositions.push(m20.x, m20.y, m20.z, m12.x, m12.y, m12.z, v2.x, v2.y, v2.z);
                     newPositions.push(m01.x, m01.y, m01.z, m12.x, m12.y, m12.z, m20.x, m20.y, m20.z);
+
+                    if (uv) {
+                        const u0 = new THREE.Vector2().fromBufferAttribute(uv, i);
+                        const u1 = new THREE.Vector2().fromBufferAttribute(uv, i + 1);
+                        const u2 = new THREE.Vector2().fromBufferAttribute(uv, i + 2);
+                        const um01 = new THREE.Vector2().addVectors(u0, u1).multiplyScalar(0.5);
+                        const um12 = new THREE.Vector2().addVectors(u1, u2).multiplyScalar(0.5);
+                        const um20 = new THREE.Vector2().addVectors(u2, u0).multiplyScalar(0.5);
+
+                        newUVs.push(u0.x, u0.y, um01.x, um01.y, um20.x, um20.y);
+                        newUVs.push(um01.x, um01.y, u1.x, u1.y, um12.x, um12.y);
+                        newUVs.push(um20.x, um20.y, um12.x, um12.y, u2.x, u2.y);
+                        newUVs.push(um01.x, um01.y, um12.x, um12.y, um20.x, um20.y);
+                    }
                 }
 
                 const newGeom = new THREE.BufferGeometry();
                 newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                if (uv && newUVs.length > 0) {
+                    newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                }
                 this.recomputeSmoothNormals(newGeom);
 
                 oldGeom.dispose();
@@ -1957,7 +2094,14 @@
 
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
+                const uv = oldGeom.attributes.uv;
                 const newPositions = [];
+                const newUVs = [];
+
+                const pushTri = (p0, p1, p2, u0, u1, u2) => {
+                    newPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+                    if (uv) newUVs.push(u0.x, u0.y, u1.x, u1.y, u2.x, u2.y);
+                };
 
                 for (let i = 0; i < pos.count; i += 3) {
                     const pts = [
@@ -1965,36 +2109,48 @@
                         new THREE.Vector3().fromBufferAttribute(pos, i + 1),
                         new THREE.Vector3().fromBufferAttribute(pos, i + 2)
                     ];
-                    const d = pts.map(p => getCoord(p) - cutVal);
+                    const uvs = uv ? [
+                        new THREE.Vector2().fromBufferAttribute(uv, i),
+                        new THREE.Vector2().fromBufferAttribute(uv, i + 1),
+                        new THREE.Vector2().fromBufferAttribute(uv, i + 2)
+                    ] : [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()];
 
+                    const d = pts.map(p => getCoord(p) - cutVal);
                     const posPts = [], negPts = [];
-                    pts.forEach((p, idx) => (d[idx] >= 0 ? posPts : negPts).push({ p, d: d[idx] }));
+                    pts.forEach((p, idx) => (d[idx] >= 0 ? posPts : negPts).push({ p, u: uvs[idx], d: d[idx] }));
 
                     if (posPts.length === 0 || negPts.length === 0) {
-                        newPositions.push(pts[0].x, pts[0].y, pts[0].z, pts[1].x, pts[1].y, pts[1].z, pts[2].x, pts[2].y, pts[2].z);
+                        pushTri(pts[0], pts[1], pts[2], uvs[0], uvs[1], uvs[2]);
                     } else if (posPts.length === 1 && negPts.length === 2) {
                         const A = posPts[0], B = negPts[0], C = negPts[1];
                         const tAB = A.d / (A.d - B.d);
                         const tAC = A.d / (A.d - C.d);
                         const iAB = new THREE.Vector3().lerpVectors(A.p, B.p, tAB);
                         const iAC = new THREE.Vector3().lerpVectors(A.p, C.p, tAC);
-                        newPositions.push(A.p.x, A.p.y, A.p.z, iAB.x, iAB.y, iAB.z, iAC.x, iAC.y, iAC.z);
-                        newPositions.push(iAB.x, iAB.y, iAB.z, B.p.x, B.p.y, B.p.z, C.p.x, C.p.y, C.p.z);
-                        newPositions.push(iAB.x, iAB.y, iAB.z, C.p.x, C.p.y, C.p.z, iAC.x, iAC.y, iAC.z);
+                        const uAB = new THREE.Vector2().lerpVectors(A.u, B.u, tAB);
+                        const uAC = new THREE.Vector2().lerpVectors(A.u, C.u, tAC);
+                        pushTri(A.p, iAB, iAC, A.u, uAB, uAC);
+                        pushTri(iAB, B.p, C.p, uAB, B.u, C.u);
+                        pushTri(iAB, C.p, iAC, uAB, C.u, uAC);
                     } else if (negPts.length === 1 && posPts.length === 2) {
                         const A = negPts[0], B = posPts[0], C = posPts[1];
                         const tAB = A.d / (A.d - B.d);
                         const tAC = A.d / (A.d - C.d);
                         const iAB = new THREE.Vector3().lerpVectors(A.p, B.p, tAB);
                         const iAC = new THREE.Vector3().lerpVectors(A.p, C.p, tAC);
-                        newPositions.push(A.p.x, A.p.y, A.p.z, iAB.x, iAB.y, iAB.z, iAC.x, iAC.y, iAC.z);
-                        newPositions.push(iAB.x, iAB.y, iAB.z, B.p.x, B.p.y, B.p.z, C.p.x, C.p.y, C.p.z);
-                        newPositions.push(iAB.x, iAB.y, iAB.z, C.p.x, C.p.y, C.p.z, iAC.x, iAC.y, iAC.z);
+                        const uAB = new THREE.Vector2().lerpVectors(A.u, B.u, tAB);
+                        const uAC = new THREE.Vector2().lerpVectors(A.u, C.u, tAC);
+                        pushTri(A.p, iAB, iAC, A.u, uAB, uAC);
+                        pushTri(iAB, B.p, C.p, uAB, B.u, C.u);
+                        pushTri(iAB, C.p, iAC, uAB, C.u, uAC);
                     }
                 }
 
                 const newGeom = new THREE.BufferGeometry();
                 newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                if (uv && newUVs.length > 0) {
+                    newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                }
                 this.recomputeSmoothNormals(newGeom);
 
                 oldGeom.dispose();
@@ -2014,34 +2170,59 @@
 
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
+                const uv = oldGeom.attributes.uv;
                 const pA = new THREE.Vector3().fromBufferAttribute(pos, this.selectedEdgePair[0]);
                 const pB = new THREE.Vector3().fromBufferAttribute(pos, this.selectedEdgePair[1]);
                 const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
 
                 const isSamePt = (u, v) => u.distanceToSquared(v) < 1e-7;
                 const newPositions = [];
+                const newUVs = [];
 
                 for (let i = 0; i < pos.count; i += 3) {
                     const v0 = new THREE.Vector3().fromBufferAttribute(pos, i);
                     const v1 = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
                     const v2 = new THREE.Vector3().fromBufferAttribute(pos, i + 2);
 
+                    const u0 = uv ? new THREE.Vector2().fromBufferAttribute(uv, i) : new THREE.Vector2();
+                    const u1 = uv ? new THREE.Vector2().fromBufferAttribute(uv, i + 1) : new THREE.Vector2();
+                    const u2 = uv ? new THREE.Vector2().fromBufferAttribute(uv, i + 2) : new THREE.Vector2();
+
                     if ((isSamePt(v0, pA) && isSamePt(v1, pB)) || (isSamePt(v0, pB) && isSamePt(v1, pA))) {
+                        const um = new THREE.Vector2().addVectors(u0, u1).multiplyScalar(0.5);
                         newPositions.push(v0.x, v0.y, v0.z, mid.x, mid.y, mid.z, v2.x, v2.y, v2.z);
                         newPositions.push(mid.x, mid.y, mid.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                        if (uv) {
+                            newUVs.push(u0.x, u0.y, um.x, um.y, u2.x, u2.y);
+                            newUVs.push(um.x, um.y, u1.x, u1.y, u2.x, u2.y);
+                        }
                     } else if ((isSamePt(v1, pA) && isSamePt(v2, pB)) || (isSamePt(v1, pB) && isSamePt(v2, pA))) {
+                        const um = new THREE.Vector2().addVectors(u1, u2).multiplyScalar(0.5);
                         newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, mid.x, mid.y, mid.z);
                         newPositions.push(v0.x, v0.y, v0.z, mid.x, mid.y, mid.z, v2.x, v2.y, v2.z);
+                        if (uv) {
+                            newUVs.push(u0.x, u0.y, u1.x, u1.y, um.x, um.y);
+                            newUVs.push(u0.x, u0.y, um.x, um.y, u2.x, u2.y);
+                        }
                     } else if ((isSamePt(v2, pA) && isSamePt(v0, pB)) || (isSamePt(v2, pB) && isSamePt(v0, pA))) {
+                        const um = new THREE.Vector2().addVectors(u2, u0).multiplyScalar(0.5);
                         newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, mid.x, mid.y, mid.z);
                         newPositions.push(mid.x, mid.y, mid.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                        if (uv) {
+                            newUVs.push(u0.x, u0.y, u1.x, u1.y, um.x, um.y);
+                            newUVs.push(um.x, um.y, u1.x, u1.y, u2.x, u2.y);
+                        }
                     } else {
                         newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                        if (uv) newUVs.push(u0.x, u0.y, u1.x, u1.y, u2.x, u2.y);
                     }
                 }
 
                 const newGeom = new THREE.BufferGeometry();
                 newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                if (uv && newUVs.length > 0) {
+                    newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                }
                 this.recomputeSmoothNormals(newGeom);
 
                 oldGeom.dispose();
@@ -2064,7 +2245,9 @@
                 const dist = parseFloat(document.getElementById('inp-extrude-dist').value) || 0.3;
                 const oldGeom = this.selectedObj.geometry;
                 const pos = oldGeom.attributes.position;
+                const uv = oldGeom.attributes.uv;
                 const newPositions = [];
+                const newUVs = [];
 
                 const targetI0 = this.selectedFaceIndex * 3;
                 const v0 = new THREE.Vector3().fromBufferAttribute(pos, targetI0);
@@ -2091,17 +2274,33 @@
 
                         newPositions.push(v2.x, v2.y, v2.z, v0.x, v0.y, v0.z, e0.x, e0.y, e0.z);
                         newPositions.push(v2.x, v2.y, v2.z, e0.x, e0.y, e0.z, e2.x, e2.y, e2.z);
+                        if (uv) {
+                            const ux0 = uv.getX(i), uy0 = uv.getY(i);
+                            const ux1 = uv.getX(i+1), uy1 = uv.getY(i+1);
+                            const ux2 = uv.getX(i+2), uy2 = uv.getY(i+2);
+                            for (let k = 0; k < 7; k++) newUVs.push(ux0, uy0, ux1, uy1, ux2, uy2);
+                        }
                     } else {
                         newPositions.push(
                             pos.getX(i), pos.getY(i), pos.getZ(i),
                             pos.getX(i+1), pos.getY(i+1), pos.getZ(i+1),
                             pos.getX(i+2), pos.getY(i+2), pos.getZ(i+2)
                         );
+                        if (uv) {
+                            newUVs.push(
+                                uv.getX(i), uv.getY(i),
+                                uv.getX(i+1), uv.getY(i+1),
+                                uv.getX(i+2), uv.getY(i+2)
+                            );
+                        }
                     }
                 }
 
                 const newGeom = new THREE.BufferGeometry();
                 newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                if (uv && newUVs.length > 0) {
+                    newGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+                }
                 this.recomputeSmoothNormals(newGeom);
 
                 oldGeom.dispose();
@@ -2117,12 +2316,19 @@
                 if (!this.selectedObj) return;
                 this.pushUndo();
                 const pos = this.selectedObj.geometry.attributes.position;
+                const uv = this.selectedObj.geometry.attributes.uv;
                 for (let i = 0; i < pos.count; i += 3) {
                     const x1 = pos.getX(i+1), y1 = pos.getY(i+1), z1 = pos.getZ(i+1);
                     pos.setXYZ(i+1, pos.getX(i+2), pos.getY(i+2), pos.getZ(i+2));
                     pos.setXYZ(i+2, x1, y1, z1);
+                    if (uv) {
+                        const ux1 = uv.getX(i+1), uy1 = uv.getY(i+1);
+                        uv.setXY(i+1, uv.getX(i+2), uv.getY(i+2));
+                        uv.setXY(i+2, ux1, uy1);
+                    }
                 }
                 pos.needsUpdate = true;
+                if (uv) uv.needsUpdate = true;
                 this.recomputeSmoothNormals(this.selectedObj.geometry);
                 this.saveSession();
             }
@@ -2131,6 +2337,7 @@
                 if (!this.selectedObj) return;
                 const cloneGeom = this.selectedObj.geometry.clone();
                 const pos = cloneGeom.attributes.position;
+                const uv = cloneGeom.attributes.uv;
                 for (let i = 0; i < pos.count; i += 3) {
                     const x0 = -pos.getX(i), y0 = pos.getY(i), z0 = pos.getZ(i);
                     const x1 = -pos.getX(i+1), y1 = pos.getY(i+1), z1 = pos.getZ(i+1);
@@ -2138,11 +2345,18 @@
                     pos.setXYZ(i, x0, y0, z0);
                     pos.setXYZ(i+1, x2, y2, z2);
                     pos.setXYZ(i+2, x1, y1, z1);
+                    if (uv) {
+                        const ux1 = uv.getX(i+1), uy1 = uv.getY(i+1);
+                        uv.setXY(i+1, uv.getX(i+2), uv.getY(i+2));
+                        uv.setXY(i+2, ux1, uy1);
+                    }
                 }
                 this.recomputeSmoothNormals(cloneGeom);
                 const cloneMesh = new THREE.Mesh(cloneGeom, this.selectedObj.material.clone());
                 cloneMesh.position.copy(this.selectedObj.position);
                 cloneMesh.position.x *= -1;
+                cloneMesh.rotation.copy(this.selectedObj.rotation);
+                cloneMesh.scale.copy(this.selectedObj.scale);
                 cloneMesh.name = `${this.selectedObj.name}_Mirror`;
                 this.scene.add(cloneMesh);
                 this.objects.push(cloneMesh);
@@ -2206,10 +2420,12 @@
                     bevelThickness: 0.03
                 });
                 const geom = this.prepareEditableGeometry(rawGeom);
+                this.recomputeSmoothNormals(geom);
                 const mat = new THREE.MeshStandardMaterial({
                     color: 0xb8bcc0,
                     roughness: 0.35,
                     metalness: 0.35,
+                    envMap: this.envMap,
                     side: THREE.DoubleSide,
                     flatShading: false
                 });
@@ -2430,12 +2646,19 @@
             updateMaterial() {
                 if (!this.selectedObj) return;
                 const m = this.selectedObj.material;
-                m.color.set(document.getElementById('inp-mat-color').value);
-                m.metalness = parseFloat(document.getElementById('inp-mat-metal').value);
-                m.roughness = parseFloat(document.getElementById('inp-mat-rough').value);
+                if (m.color) m.color.set(document.getElementById('inp-mat-color').value);
+                if (m.metalness !== undefined) m.metalness = parseFloat(document.getElementById('inp-mat-metal').value);
+                if (m.roughness !== undefined) m.roughness = parseFloat(document.getElementById('inp-mat-rough').value);
                 const op = parseFloat(document.getElementById('inp-mat-opac').value);
                 m.opacity = op;
-                m.transparent = op < 1.0;
+                if (op < 1.0) {
+                    m.transparent = true;
+                    m.depthWrite = false;
+                } else if (!m.alphaMap && (!m.map || !m.transparent)) {
+                    m.transparent = false;
+                    m.depthWrite = true;
+                }
+                m.needsUpdate = true;
                 this.saveSession();
             }
 
@@ -2475,8 +2698,10 @@
 
             pushUndo() {
                 if (!this.selectedObj) return;
-                const arr = new Float32Array(this.selectedObj.geometry.attributes.position.array);
-                this.undoStack.push({ obj: this.selectedObj, positions: arr });
+                const posArr = new Float32Array(this.selectedObj.geometry.attributes.position.array);
+                const uvAttr = this.selectedObj.geometry.attributes.uv;
+                const uvArr = uvAttr ? new Float32Array(uvAttr.array) : null;
+                this.undoStack.push({ obj: this.selectedObj, positions: posArr, uvs: uvArr });
                 if (this.undoStack.length > 30) this.undoStack.shift();
             }
 
@@ -2487,6 +2712,9 @@
                     state.obj.geometry.dispose();
                     const geom = new THREE.BufferGeometry();
                     geom.setAttribute('position', new THREE.BufferAttribute(state.positions, 3));
+                    if (state.uvs) {
+                        geom.setAttribute('uv', new THREE.BufferAttribute(state.uvs, 2));
+                    }
                     this.recomputeSmoothNormals(geom);
                     state.obj.geometry = geom;
                     this.refreshMeshWireframe(state.obj);
@@ -2538,6 +2766,39 @@
             openModal(id) { document.getElementById(id).classList.add('open'); }
             closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+            preserveMaterialSettings(rawMat) {
+                const srcMat = Array.isArray(rawMat) ? rawMat[0] : rawMat;
+                if (!srcMat) {
+                    return new THREE.MeshStandardMaterial({
+                        color: 0xb8bcc0,
+                        roughness: 0.35,
+                        metalness: 0.35,
+                        envMap: this.envMap,
+                        side: THREE.DoubleSide
+                    });
+                }
+
+                const mat = srcMat.clone();
+                mat.side = THREE.DoubleSide;
+                if (this.envMap && !mat.envMap) {
+                    mat.envMap = this.envMap;
+                }
+                if (mat.map) {
+                    mat.map.encoding = THREE.sRGBEncoding;
+                    mat.map.needsUpdate = true;
+                }
+                if (mat.emissiveMap) {
+                    mat.emissiveMap.encoding = THREE.sRGBEncoding;
+                    mat.emissiveMap.needsUpdate = true;
+                }
+                if (mat.opacity < 1.0 || mat.transparent || mat.alphaMap) {
+                    mat.transparent = true;
+                    mat.depthWrite = false;
+                }
+                mat.needsUpdate = true;
+                return mat;
+            }
+
             runImport() {
                 const inp = document.getElementById('file-import-input');
                 if (!inp.files || !inp.files[0]) return;
@@ -2545,19 +2806,37 @@
                 const ext = file.name.split('.').pop().toLowerCase();
 
                 const addLoadedGroup = (group) => {
+                    group.updateMatrixWorld(true);
+                    const loadedMeshes = [];
+
                     group.traverse(child => {
-                        if (child.isMesh) {
+                        if (child.isMesh && child.geometry) {
+                            const worldPos = new THREE.Vector3();
+                            const worldQuat = new THREE.Quaternion();
+                            const worldScale = new THREE.Vector3();
+                            child.matrixWorld.decompose(worldPos, worldQuat, worldScale);
+
                             const geom = this.prepareEditableGeometry(child.geometry);
-                            const mat = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.35, metalness: 0.35, side: THREE.DoubleSide, flatShading: false });
+                            const mat = this.preserveMaterialSettings(child.material);
+
                             const mesh = new THREE.Mesh(geom, mat);
-                            mesh.name = child.name || file.name;
+                            mesh.name = child.name || `${file.name}_${loadedMeshes.length + 1}`;
+                            mesh.position.copy(worldPos);
+                            mesh.quaternion.copy(worldQuat);
+                            mesh.scale.copy(worldScale);
+
                             this.scene.add(mesh);
                             this.objects.push(mesh);
                             this.refreshMeshWireframe(mesh);
-                            this.selectObject(mesh);
+                            loadedMeshes.push(mesh);
                         }
                     });
+
+                    if (loadedMeshes.length > 0) {
+                        this.selectObject(loadedMeshes[loadedMeshes.length - 1]);
+                    }
                     this.updateOutliner();
+                    this.updateHUD();
                     this.closeModal('modal-import');
                     this.saveSession();
                 };
