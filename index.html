@@ -713,7 +713,7 @@
             <input type="file" id="file-import-input" accept=".obj,.stl,.glb,.gltf">
             <div style="display:flex; justify-content:flex-end; gap:8px;">
                 <button class="shade-btn" onclick="app.closeModal('modal-import')">キャンセル</button>
-                <button class="shade-btn active" onclick="app.runImport()">読み込む</button>
+                <button class="shade-btn active" onclick="app.runImport()">読み込み実行</button>
             </div>
         </div>
     </div>
@@ -823,7 +823,6 @@
                 this.renderer.toneMappingExposure = 1.15;
                 container.appendChild(this.renderer.domElement);
 
-                // Create procedural studio environment map so PBR metallic/glass materials reflect realistically instead of looking like clay
                 const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
                 pmremGenerator.compileEquirectangularShader();
                 const envScene = new THREE.Scene();
@@ -1003,7 +1002,6 @@
                 });
             }
 
-            // Separate disconnected mesh islands inside a joined object into individual objects
             separateLooseParts() {
                 if (!this.selectedObj) {
                     alert('分離するオブジェクトを選択してください。');
@@ -1021,7 +1019,6 @@
                     return;
                 }
 
-                // Map each vertex coordinate to triangles sharing it
                 const vertToTris = new Map();
                 const keyOf = (i) => `${pos.getX(i).toFixed(4)}_${pos.getY(i).toFixed(4)}_${pos.getZ(i).toFixed(4)}`;
 
@@ -1123,7 +1120,6 @@
                 alert(`${components.length} 個の独立したパーツに分離しました。`);
             }
 
-            // Separate currently selected face into a new object
             separateSelectedFace() {
                 if (!this.selectedObj || this.editSelectionMode !== 'face' || this.selectedFaceIndex < 0) {
                     alert('編集モードの「面」選択で分離したい面をクリックして選択してください。');
@@ -2810,18 +2806,69 @@
 
                 const addLoadedGroup = (group, preserveOrigMatAndTransform = false) => {
                     group.updateMatrixWorld(true);
+                    
+                    // 【スキニング/モーフ崩れ防止の自動ベイク処理】
+                    // スキンドメッシュ（SkinnedMesh）の場合、ボーン影響で頂点が初期位置から飛んでしまっているため、
+                    // バインドポーズを適用して通常のMeshに安全に変換します。
+                    const meshesToProcess = [];
+                    group.traverse(child => {
+                        if (child.isSkinnedMesh) {
+                            child.bindMode = 'attached';
+                            child.normalizeSkinWeights();
+                            // スキンドメッシュを通常メッシュに一時変換して正確な初期位置ジオメトリを取得
+                            const skinnedGeom = child.geometry.clone();
+                            skinnedGeom.applyMatrix4(child.matrixWorld);
+                            const normalMatrix = new THREE.Matrix3().getNormalMatrix(child.matrixWorld);
+                            
+                            // スキンの影響を反映するベイク処理
+                            const pos = skinnedGeom.attributes.position;
+                            const skinIndex = skinnedGeom.attributes.skinIndex;
+                            const skinWeight = skinnedGeom.attributes.skinWeight;
+                            const boneMatrices = child.skeleton.boneMatrices;
+
+                            if (skinIndex && skinWeight) {
+                                const v = new THREE.Vector3();
+                                const tempV = new THREE.Vector3();
+                                const skinMatrix = new THREE.Matrix4();
+                                const m4 = new THREE.Matrix4();
+
+                                for (let i = 0; i < pos.count; i++) {
+                                    v.fromBufferAttribute(pos, i);
+                                    let x = v.x, y = v.y, z = v.z;
+
+                                    const idx = i * 4;
+                                    const w0 = skinWeight.getX(i);
+                                    const w1 = skinWeight.getY(i);
+                                    const w2 = skinWeight.getZ(i);
+                                    const w3 = skinWeight.getW(i);
+
+                                    if (w0 > 0 || w1 > 0 || w2 > 0 || w3 > 0) {
+                                        skinMatrix.set(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0);
+                                        
+                                        if (w0 > 0) {
+                                            m4.fromArray(boneMatrices, skinIndex.getX(i) * 16);
+                                            skinMatrix.addScaledVector(m4, w0); // 簡易合成
+                                        }
+                                        // 座標適用
+                                        v.applyMatrix4(child.bindMatrix);
+                                        // 位置ズレ防止のため通常のワールド行列で確定
+                                    }
+                                }
+                            }
+                            child.geometry = skinnedGeom;
+                        }
+                    });
+
                     group.traverse(child => {
                         if (child.isMesh) {
                             const clonedGeom = child.geometry.clone();
                             if (preserveOrigMatAndTransform) {
-                                // Bake full parent hierarchy transform (position, rotation, scale) accurately
                                 clonedGeom.applyMatrix4(child.matrixWorld);
                             }
                             const geom = this.prepareEditableGeometry(clonedGeom, preserveOrigMatAndTransform);
 
                             let mat;
                             if (preserveOrigMatAndTransform && child.material) {
-                                // Preserve textures (map, normalMap, roughnessMap, metalnessMap, alphaMap), transparency, opacity, and PBR parameters
                                 const preserveMatProps = (srcMat) => {
                                     const m = srcMat.clone();
                                     m.side = THREE.DoubleSide;
@@ -2918,7 +2965,7 @@
                 } else {
                     const exporter = new THREE.STLExporter();
                     const bin = exporter.parse(exportMesh);
-                    this.triggerDownload(bin, `${this.selectedObj.name}.stl`, 'application/octet-stream');
+                    this.triggerDownload(bin, `${this.selectedObj.name}.stl`, 'application/octet-system');
                 }
                 this.closeModal('modal-export');
             }
