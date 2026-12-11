@@ -448,6 +448,13 @@
                 <div class="dropdown-sep"></div>
                 <div class="dropdown-item" onclick="app.addMesh('fuselage')">胴体ベース (16分割シリンダー)</div>
                 <div class="dropdown-item" onclick="app.addMesh('airfoil')">翼型ベース (Wing Airfoil)</div>
+                <div class="dropdown-sep"></div>
+                <div class="dropdown-item" onclick="app.addMesh('humanoid_soldier')" style="color:#7cc2ff;">人型・FPS兵士ベース (Humanoid)</div>
+                <div class="dropdown-item" onclick="app.addMesh('weapon_receiver')" style="color:#ffbe76;">銃器・火器ベース (Rifle / Weapon)</div>
+                <div class="dropdown-item" onclick="app.addMesh('vehicle_chassis')" style="color:#a3f7bf;">車両・装甲車ベース (Vehicle / Tank)</div>
+                <div class="dropdown-item" onclick="app.addMesh('building_block')" style="color:#e0aaff;">建築・街並みビル (Building Block)</div>
+                <div class="dropdown-item" onclick="app.addMesh('fps_cover_wall')" style="color:#e0aaff;">FPS遮蔽物・バリケード (FPS Cover)</div>
+                <div class="dropdown-item" onclick="app.addMesh('stairs_ramp')" style="color:#e0aaff;">FPSマップ階段・スロープ (Stairs)</div>
             </div>
         </div>
         <div class="menu-group">
@@ -496,6 +503,7 @@
             <button class="shade-btn" onclick="app.smoothSubdivideMesh()">スムーズ細分化</button>
             <button class="shade-btn" onclick="app.decimateMesh(0.22)" style="border-color:#e67e22; color:#ffbe76;">粗く戻す(間引き)</button>
             <button class="shade-btn" onclick="app.extrudeSelected()">押し出し</button>
+            <button class="shade-btn" onclick="app.insetSelectedFace()" style="border-color:#1abc9c; color:#81ecec;">面差し込み(インセット)</button>
             <button class="shade-btn" onclick="app.separateSelectedFace()" style="border-color:#9b59b6; color:#e0aaff;">選択面を別パーツに分離</button>
             <button class="shade-btn" id="btn-prop-edit" onclick="app.toggleProportionalEdit()">プロポーショナル: OFF</button>
         </div>
@@ -607,6 +615,29 @@
             </div>
 
             <div id="prop-modeling" class="prop-body">
+                <div class="prop-section" style="border-color:#3b72b8;">
+                    <div class="prop-section-title" style="color:#7cc2ff;">ジャンル別・精巧ベースモデル生成</div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:4px;">
+                        <button class="action-btn" onclick="app.addMesh('humanoid_soldier')">人型・FPS兵士</button>
+                        <button class="action-btn" onclick="app.addMesh('weapon_receiver')">銃器・ライフル</button>
+                        <button class="action-btn" onclick="app.addMesh('vehicle_chassis')">車両・装甲車</button>
+                        <button class="action-btn" onclick="app.addMesh('building_block')">街並みビル建築</button>
+                        <button class="action-btn" onclick="app.addMesh('fps_cover_wall')">FPS遮蔽物壁</button>
+                        <button class="action-btn" onclick="app.addMesh('stairs_ramp')">FPS階段・スロープ</button>
+                    </div>
+                </div>
+
+                <div class="prop-section" style="border-color:#1abc9c;">
+                    <div class="prop-section-title" style="color:#81ecec;">精密ハードサーフェス加工 (銃器・車両・建築)</div>
+                    <div class="input-row">
+                        <label>厚み/幅 [m]</label>
+                        <input type="number" id="inp-precision-val" value="0.06" step="0.01" min="0.005">
+                    </div>
+                    <button class="action-btn primary" style="background:#167a67; border-color:#1abc9c;" onclick="app.solidifyMesh()">厚み付け / ソリッド化 (装甲・壁面)</button>
+                    <button class="action-btn" onclick="app.bevelSharpEdges()">エッジベベル / 面取り (リアルな角ハイライト)</button>
+                    <button class="action-btn" onclick="app.insetSelectedFace()">選択面をインセット (窓枠・パネル彫り込み)</button>
+                </div>
+
                 <div class="prop-section" style="border-color:#9b59b6;">
                     <div class="prop-section-title" style="color:#e0aaff;">結合メッシュの分離・パーツ分割</div>
                     <button class="action-btn primary" style="background:#6c3483; border-color:#9b59b6;" onclick="app.separateLooseParts()">連結パーツごとに自動分離 (Pキー相当)</button>
@@ -692,6 +723,21 @@
                     <div class="input-row">
                         <label style="width:auto;"><input type="checkbox" id="chk-mat-transparent" onchange="app.updateMaterial()"> 透過・ガラスブレンド有効 (Transparent)</label>
                     </div>
+                </div>
+                <div class="prop-section">
+                    <div class="prop-section-title">リアル表面ディテール・プロシージャルテクスチャ</div>
+                    <div class="input-row">
+                        <label>質感タイプ</label>
+                        <select id="sel-proc-tex">
+                            <option value="gunmetal">ガンメタル・鍛造鋼 (銃器・兵器)</option>
+                            <option value="armor_olive">軍用オリーブドラブ・装甲板 (車両・機体)</option>
+                            <option value="camo_tactical">タクティカル迷彩・戦闘服 (兵士)</option>
+                            <option value="concrete_urban">都市コンクリート・アスファルト (FPSマップ)</option>
+                            <option value="skin_organic">リアル皮膚・有機質感 (人体)</option>
+                            <option value="clear">テクスチャ解除 (単色PBR)</option>
+                        </select>
+                    </div>
+                    <button class="action-btn primary" onclick="app.applyProceduralSurface()">プロシージャル質感＋凹凸バンプを適用</button>
                 </div>
                 <div class="prop-section">
                     <div class="prop-section-title">シェーディング</div>
@@ -1602,6 +1648,24 @@
                         rawGeom.rotateY(Math.PI / 2);
                         rawGeom.translate(-2.25, 0, 0);
                         break;
+                    case 'humanoid_soldier':
+                        rawGeom = this.buildHumanoidBaseGeometry();
+                        break;
+                    case 'weapon_receiver':
+                        rawGeom = this.buildWeaponBaseGeometry();
+                        break;
+                    case 'vehicle_chassis':
+                        rawGeom = this.buildVehicleBaseGeometry();
+                        break;
+                    case 'building_block':
+                        rawGeom = this.buildBuildingBaseGeometry();
+                        break;
+                    case 'fps_cover_wall':
+                        rawGeom = this.buildFpsCoverGeometry();
+                        break;
+                    case 'stairs_ramp':
+                        rawGeom = this.buildStairsGeometry();
+                        break;
                     default:
                         rawGeom = new THREE.BoxGeometry(1, 1, 1);
                 }
@@ -1624,6 +1688,420 @@
                 this.selectObject(mesh);
                 this.updateOutliner();
                 this.updateHUD();
+                this.saveSession();
+            }
+
+            buildHumanoidBaseGeometry() {
+                const parts = [];
+                const pushPart = (g, x, y, z, rx = 0, ry = 0, rz = 0) => {
+                    const ni = g.index ? g.toNonIndexed() : g;
+                    if (rx) ni.rotateX(rx);
+                    if (ry) ni.rotateY(ry);
+                    if (rz) ni.rotateZ(rz);
+                    ni.translate(x, y, z);
+                    parts.push(ni);
+                };
+                // 頭部 & ヘルメット
+                pushPart(new THREE.SphereGeometry(0.13, 16, 12), 0, 1.68, 0.01);
+                // 首
+                pushPart(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), 0, 1.53, 0);
+                // 胸部・タクティカルベスト
+                pushPart(new THREE.BoxGeometry(0.38, 0.42, 0.24, 3, 4, 2), 0, 1.30, 0);
+                // 腹部・腰
+                pushPart(new THREE.CylinderGeometry(0.15, 0.16, 0.26, 14), 0, 0.98, 0);
+                // 左右上腕・前腕
+                [-1, 1].forEach(s => {
+                    pushPart(new THREE.CylinderGeometry(0.065, 0.055, 0.32, 12), s * 0.25, 1.32, 0, 0, 0, s * -0.18);
+                    pushPart(new THREE.CylinderGeometry(0.052, 0.042, 0.30, 12), s * 0.31, 1.04, 0.05, 0.25, 0, s * -0.08);
+                    // 大腿・脛・ブーツ
+                    pushPart(new THREE.CylinderGeometry(0.09, 0.072, 0.44, 12), s * 0.10, 0.65, 0);
+                    pushPart(new THREE.CylinderGeometry(0.068, 0.052, 0.42, 12), s * 0.10, 0.24, -0.02);
+                    pushPart(new THREE.BoxGeometry(0.11, 0.09, 0.24), s * 0.10, 0.045, 0.05);
+                });
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            buildWeaponBaseGeometry() {
+                const parts = [];
+                const pushPart = (g, x, y, z, rx = 0) => {
+                    const ni = g.index ? g.toNonIndexed() : g;
+                    if (rx) ni.rotateX(rx);
+                    ni.translate(x, y, z);
+                    parts.push(ni);
+                };
+                // アッパー＆ロアレシーバー
+                pushPart(new THREE.BoxGeometry(0.07, 0.12, 0.42, 2, 2, 4), 0, 0.06, 0);
+                // ピカティニーレール
+                pushPart(new THREE.BoxGeometry(0.045, 0.025, 0.56), 0, 0.13, 0.08);
+                // ハンドガード & バレル & マズル
+                pushPart(new THREE.BoxGeometry(0.062, 0.075, 0.34), 0, 0.07, 0.36);
+                pushPart(new THREE.CylinderGeometry(0.016, 0.018, 0.45, 12), 0, 0.075, 0.62, Math.PI / 2);
+                // マガジン (湾曲風)
+                pushPart(new THREE.BoxGeometry(0.048, 0.24, 0.09), 0, -0.10, 0.08, -0.22);
+                // ピストルグリップ
+                pushPart(new THREE.BoxGeometry(0.05, 0.16, 0.07), 0, -0.07, -0.13, 0.28);
+                // ストック
+                pushPart(new THREE.BoxGeometry(0.055, 0.13, 0.32), 0, 0.04, -0.36);
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            buildVehicleBaseGeometry() {
+                const parts = [];
+                const pushPart = (g, x, y, z, rx = 0, rz = 0) => {
+                    const ni = g.index ? g.toNonIndexed() : g;
+                    if (rx) ni.rotateX(rx);
+                    if (rz) ni.rotateZ(rz);
+                    ni.translate(x, y, z);
+                    parts.push(ni);
+                };
+                // 車体シャーシ (傾斜装甲)
+                pushPart(new THREE.BoxGeometry(2.2, 0.75, 4.8, 3, 2, 5), 0, 0.75, 0);
+                // キャビン / 砲塔上部構造
+                pushPart(new THREE.BoxGeometry(1.75, 0.58, 2.3, 2, 2, 3), 0, 1.38, -0.2);
+                // 4輪タイヤ
+                [[-1.15, 0.45, 1.55], [1.15, 0.45, 1.55], [-1.15, 0.45, -1.55], [1.15, 0.45, -1.55]].forEach(p => {
+                    pushPart(new THREE.CylinderGeometry(0.45, 0.45, 0.34, 18), p[0], p[1], p[2], 0, Math.PI / 2);
+                });
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            buildBuildingBaseGeometry() {
+                const parts = [];
+                const pushPart = (g, x, y, z) => {
+                    const ni = g.index ? g.toNonIndexed() : g;
+                    ni.translate(x, y, z);
+                    parts.push(ni);
+                };
+                // 建物本体 (3階建てモジュール)
+                pushPart(new THREE.BoxGeometry(6.0, 9.0, 6.0, 3, 4, 3), 0, 4.5, 0);
+                // 屋上パラペット外周壁
+                pushPart(new THREE.BoxGeometry(6.2, 0.6, 0.3), 0, 9.3, 2.95);
+                pushPart(new THREE.BoxGeometry(6.2, 0.6, 0.3), 0, 9.3, -2.95);
+                pushPart(new THREE.BoxGeometry(0.3, 0.6, 6.2), 2.95, 9.3, 0);
+                pushPart(new THREE.BoxGeometry(0.3, 0.6, 6.2), -2.95, 9.3, 0);
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            buildFpsCoverGeometry() {
+                const parts = [];
+                const pushPart = (g, x, y, z) => {
+                    const ni = g.index ? g.toNonIndexed() : g;
+                    ni.translate(x, y, z);
+                    parts.push(ni);
+                };
+                // 胸部高さの遮蔽壁 + 左右ピラー
+                pushPart(new THREE.BoxGeometry(3.2, 1.15, 0.35, 4, 2, 1), 0, 0.575, 0);
+                pushPart(new THREE.BoxGeometry(0.45, 1.45, 0.48), -1.65, 0.725, 0);
+                pushPart(new THREE.BoxGeometry(0.45, 1.45, 0.48), 1.65, 0.725, 0);
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            buildStairsGeometry() {
+                const parts = [];
+                const steps = 10;
+                const width = 2.4;
+                const stepH = 0.22;
+                const stepD = 0.32;
+                for (let i = 0; i < steps; i++) {
+                    const g = new THREE.BoxGeometry(width, stepH, stepD).toNonIndexed();
+                    g.translate(0, stepH * (i + 0.5), stepD * (i - steps / 2 + 0.5));
+                    parts.push(g);
+                }
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            mergeNonIndexedGeometries(geomList) {
+                let totalVerts = 0;
+                geomList.forEach(g => totalVerts += g.attributes.position.count);
+                const mergedPos = new Float32Array(totalVerts * 3);
+                let offset = 0;
+                geomList.forEach(g => {
+                    const arr = g.attributes.position.array;
+                    mergedPos.set(arr, offset);
+                    offset += arr.length;
+                    g.dispose();
+                });
+                const out = new THREE.BufferGeometry();
+                out.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
+                return out;
+            }
+
+            solidifyMesh() {
+                if (!this.selectedObj) return;
+                const thickness = parseFloat(document.getElementById('inp-precision-val').value) || 0.06;
+                this.pushUndo();
+
+                const oldGeom = this.selectedObj.geometry;
+                this.recomputeSmoothNormals(oldGeom);
+                const pos = oldGeom.attributes.position;
+                const norm = oldGeom.attributes.normal;
+                const outPos = [];
+
+                for (let i = 0; i < pos.count; i += 3) {
+                    const v0 = new THREE.Vector3().fromBufferAttribute(pos, i);
+                    const v1 = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
+                    const v2 = new THREE.Vector3().fromBufferAttribute(pos, i + 2);
+
+                    const n0 = new THREE.Vector3().fromBufferAttribute(norm, i).multiplyScalar(-thickness);
+                    const n1 = new THREE.Vector3().fromBufferAttribute(norm, i + 1).multiplyScalar(-thickness);
+                    const n2 = new THREE.Vector3().fromBufferAttribute(norm, i + 2).multiplyScalar(-thickness);
+
+                    const b0 = v0.clone().add(n0);
+                    const b1 = v1.clone().add(n1);
+                    const b2 = v2.clone().add(n2);
+
+                    // 表面 & 裏面(反転)
+                    outPos.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                    outPos.push(b0.x, b0.y, b0.z, b2.x, b2.y, b2.z, b1.x, b1.y, b1.z);
+
+                    // 側面リム3辺
+                    const edges = [[v0, v1, b0, b1], [v1, v2, b1, b2], [v2, v0, b2, b0]];
+                    edges.forEach(([tA, tB, botA, botB]) => {
+                        outPos.push(tA.x, tA.y, tA.z, botA.x, botA.y, botA.z, botB.x, botB.y, botB.z);
+                        outPos.push(tA.x, tA.y, tA.z, botB.x, botB.y, botB.z, tB.x, tB.y, tB.z);
+                    });
+                }
+
+                const newGeom = new THREE.BufferGeometry();
+                newGeom.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+                this.recomputeSmoothNormals(newGeom);
+
+                oldGeom.dispose();
+                this.selectedObj.geometry = newGeom;
+                this.refreshMeshWireframe(this.selectedObj);
+                if (this.interactionMode === 'edit') this.rebuildEditVisuals();
+                this.updateHUD();
+                this.saveSession();
+            }
+
+            bevelSharpEdges() {
+                if (!this.selectedObj) return;
+                const bevelAmt = Math.min(0.45, Math.max(0.02, parseFloat(document.getElementById('inp-precision-val').value) || 0.06));
+                this.pushUndo();
+
+                const oldGeom = this.selectedObj.geometry;
+                const pos = oldGeom.attributes.position;
+                const newPositions = [];
+
+                for (let i = 0; i < pos.count; i += 3) {
+                    const v0 = new THREE.Vector3().fromBufferAttribute(pos, i);
+                    const v1 = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
+                    const v2 = new THREE.Vector3().fromBufferAttribute(pos, i + 2);
+                    const center = new THREE.Vector3().add(v0).add(v1).add(v2).divideScalar(3);
+
+                    const iv0 = v0.clone().lerp(center, bevelAmt);
+                    const iv1 = v1.clone().lerp(center, bevelAmt);
+                    const iv2 = v2.clone().lerp(center, bevelAmt);
+
+                    // 中央面
+                    newPositions.push(iv0.x, iv0.y, iv0.z, iv1.x, iv1.y, iv1.z, iv2.x, iv2.y, iv2.z);
+                    // 3辺のベベル傾斜帯
+                    newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, iv1.x, iv1.y, iv1.z);
+                    newPositions.push(v0.x, v0.y, v0.z, iv1.x, iv1.y, iv1.z, iv0.x, iv0.y, iv0.z);
+
+                    newPositions.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, iv2.x, iv2.y, iv2.z);
+                    newPositions.push(v1.x, v1.y, v1.z, iv2.x, iv2.y, iv2.z, iv1.x, iv1.y, iv1.z);
+
+                    newPositions.push(v2.x, v2.y, v2.z, v0.x, v0.y, v0.z, iv0.x, iv0.y, iv0.z);
+                    newPositions.push(v2.x, v2.y, v2.z, iv0.x, iv0.y, iv0.z, iv2.x, iv2.y, iv2.z);
+                }
+
+                const newGeom = new THREE.BufferGeometry();
+                newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                this.recomputeSmoothNormals(newGeom);
+
+                oldGeom.dispose();
+                this.selectedObj.geometry = newGeom;
+                this.refreshMeshWireframe(this.selectedObj);
+                if (this.interactionMode === 'edit') this.rebuildEditVisuals();
+                this.updateHUD();
+                this.saveSession();
+            }
+
+            insetSelectedFace() {
+                if (!this.selectedObj || this.editSelectionMode !== 'face' || this.selectedFaceIndex < 0) {
+                    alert('編集モードの「面」選択で、差し込み（インセット）したい面をクリックして選択してください。');
+                    return;
+                }
+                this.pushUndo();
+                const ratio = Math.min(0.85, Math.max(0.05, (parseFloat(document.getElementById('inp-precision-val').value) || 0.06) * 3.0));
+                const oldGeom = this.selectedObj.geometry;
+                const pos = oldGeom.attributes.position;
+                const targetI0 = this.selectedFaceIndex * 3;
+                const newPositions = [];
+
+                for (let i = 0; i < pos.count; i += 3) {
+                    const v0 = new THREE.Vector3().fromBufferAttribute(pos, i);
+                    const v1 = new THREE.Vector3().fromBufferAttribute(pos, i + 1);
+                    const v2 = new THREE.Vector3().fromBufferAttribute(pos, i + 2);
+
+                    if (i === targetI0) {
+                        const center = new THREE.Vector3().add(v0).add(v1).add(v2).divideScalar(3);
+                        const iv0 = v0.clone().lerp(center, ratio);
+                        const iv1 = v1.clone().lerp(center, ratio);
+                        const iv2 = v2.clone().lerp(center, ratio);
+
+                        newPositions.push(iv0.x, iv0.y, iv0.z, iv1.x, iv1.y, iv1.z, iv2.x, iv2.y, iv2.z);
+                        newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, iv1.x, iv1.y, iv1.z);
+                        newPositions.push(v0.x, v0.y, v0.z, iv1.x, iv1.y, iv1.z, iv0.x, iv0.y, iv0.z);
+                        newPositions.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, iv2.x, iv2.y, iv2.z);
+                        newPositions.push(v1.x, v1.y, v1.z, iv2.x, iv2.y, iv2.z, iv1.x, iv1.y, iv1.z);
+                        newPositions.push(v2.x, v2.y, v2.z, v0.x, v0.y, v0.z, iv0.x, iv0.y, iv0.z);
+                        newPositions.push(v2.x, v2.y, v2.z, iv0.x, iv0.y, iv0.z, iv2.x, iv2.y, iv2.z);
+                    } else {
+                        newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                    }
+                }
+
+                const newGeom = new THREE.BufferGeometry();
+                newGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+                this.recomputeSmoothNormals(newGeom);
+
+                oldGeom.dispose();
+                this.selectedObj.geometry = newGeom;
+                this.selectedFaceIndex = -1;
+                this.gizmo.detach();
+                this.refreshMeshWireframe(this.selectedObj);
+                this.rebuildEditVisuals();
+                this.updateHUD();
+                this.saveSession();
+            }
+
+            applyProceduralSurface() {
+                if (!this.selectedObj) return;
+                const preset = document.getElementById('sel-proc-tex').value;
+                const mats = Array.isArray(this.selectedObj.material) ? this.selectedObj.material : [this.selectedObj.material];
+
+                if (preset === 'clear') {
+                    mats.forEach(m => {
+                        m.map = null;
+                        m.bumpMap = null;
+                        m.needsUpdate = true;
+                    });
+                    return;
+                }
+
+                // UVが無いメッシュへ自動ボックス投影UVを生成
+                const geom = this.selectedObj.geometry;
+                if (!geom.attributes.uv) {
+                    const pos = geom.attributes.position;
+                    const uvs = new Float32Array((pos.count / 3) * 6);
+                    for (let i = 0; i < pos.count; i++) {
+                        uvs[i * 2] = (pos.getX(i) + pos.getZ(i)) * 0.5;
+                        uvs[i * 2 + 1] = pos.getY(i) * 0.5;
+                    }
+                    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = 256;
+                canvas.height = 256;
+                const ctx = canvas.getContext('2d');
+
+                const bumpCanvas = document.createElement('canvas');
+                bumpCanvas.width = 256;
+                bumpCanvas.height = 256;
+                const bctx = bumpCanvas.getContext('2d');
+
+                let metalness = 0.4, roughness = 0.45, bumpScale = 0.02;
+
+                if (preset === 'gunmetal') {
+                    ctx.fillStyle = '#2c3035';
+                    ctx.fillRect(0, 0, 256, 256);
+                    bctx.fillStyle = '#808080';
+                    bctx.fillRect(0, 0, 256, 256);
+                    for (let y = 0; y < 256; y += 2) {
+                        const v = 40 + Math.floor(Math.random() * 22);
+                        ctx.fillStyle = `rgb(${v},${v+2},${v+5})`;
+                        ctx.fillRect(0, y, 256, 1);
+                        const bv = 110 + Math.floor(Math.random() * 36);
+                        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                        bctx.fillRect(0, y, 256, 1);
+                    }
+                    metalness = 0.85; roughness = 0.28; bumpScale = 0.015;
+                } else if (preset === 'armor_olive') {
+                    ctx.fillStyle = '#4b5338';
+                    ctx.fillRect(0, 0, 256, 256);
+                    bctx.fillStyle = '#808080';
+                    bctx.fillRect(0, 0, 256, 256);
+                    for (let i = 0; i < 1800; i++) {
+                        const x = Math.random() * 256, y = Math.random() * 256;
+                        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(30,35,20,0.25)' : 'rgba(110,120,85,0.2)';
+                        ctx.fillRect(x, y, 3, 3);
+                        bctx.fillStyle = Math.random() > 0.5 ? '#666' : '#999';
+                        bctx.fillRect(x, y, 2, 2);
+                    }
+                    ctx.strokeStyle = 'rgba(20,24,15,0.55)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(4, 4, 248, 248);
+                    bctx.strokeStyle = '#222';
+                    bctx.lineWidth = 3;
+                    bctx.strokeRect(4, 4, 248, 248);
+                    metalness = 0.55; roughness = 0.48; bumpScale = 0.025;
+                } else if (preset === 'camo_tactical') {
+                    ctx.fillStyle = '#5a614a';
+                    ctx.fillRect(0, 0, 256, 256);
+                    const cols = ['#39402e', '#76795e', '#282b22', '#8b836b'];
+                    for (let i = 0; i < 42; i++) {
+                        ctx.fillStyle = cols[i % cols.length];
+                        ctx.beginPath();
+                        ctx.ellipse(Math.random()*256, Math.random()*256, 18+Math.random()*28, 10+Math.random()*18, Math.random()*Math.PI, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+                    bctx.fillStyle = '#808080';
+                    bctx.fillRect(0, 0, 256, 256);
+                    for (let y = 0; y < 256; y += 3) {
+                        bctx.fillStyle = y % 6 === 0 ? '#727272' : '#8e8e8e';
+                        bctx.fillRect(0, y, 256, 1);
+                    }
+                    metalness = 0.08; roughness = 0.82; bumpScale = 0.02;
+                } else if (preset === 'concrete_urban') {
+                    ctx.fillStyle = '#7c8082';
+                    ctx.fillRect(0, 0, 256, 256);
+                    bctx.fillStyle = '#808080';
+                    bctx.fillRect(0, 0, 256, 256);
+                    for (let i = 0; i < 3000; i++) {
+                        const x = Math.random() * 256, y = Math.random() * 256;
+                        const g = 100 + Math.floor(Math.random() * 55);
+                        ctx.fillStyle = `rgb(${g},${g},${g})`;
+                        ctx.fillRect(x, y, 2, 2);
+                        bctx.fillStyle = `rgb(${g},${g},${g})`;
+                        bctx.fillRect(x, y, 2, 2);
+                    }
+                    metalness = 0.05; roughness = 0.88; bumpScale = 0.035;
+                } else if (preset === 'skin_organic') {
+                    ctx.fillStyle = '#d8a68a';
+                    ctx.fillRect(0, 0, 256, 256);
+                    bctx.fillStyle = '#808080';
+                    bctx.fillRect(0, 0, 256, 256);
+                    for (let i = 0; i < 1500; i++) {
+                        const x = Math.random() * 256, y = Math.random() * 256;
+                        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(200,130,105,0.18)' : 'rgba(245,200,175,0.18)';
+                        ctx.fillRect(x, y, 2, 2);
+                        bctx.fillStyle = Math.random() > 0.5 ? '#787878' : '#888888';
+                        bctx.fillRect(x, y, 1, 1);
+                    }
+                    metalness = 0.02; roughness = 0.62; bumpScale = 0.01;
+                }
+
+                const diffTex = new THREE.CanvasTexture(canvas);
+                diffTex.wrapS = diffTex.wrapT = THREE.RepeatWrapping;
+                diffTex.encoding = THREE.sRGBEncoding;
+
+                const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+                bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+
+                mats.forEach(m => {
+                    if (m.color) m.color.set('#ffffff');
+                    m.map = diffTex;
+                    m.bumpMap = bumpTex;
+                    m.bumpScale = bumpScale;
+                    if (m.metalness !== undefined) m.metalness = metalness;
+                    if (m.roughness !== undefined) m.roughness = roughness;
+                    m.needsUpdate = true;
+                });
+
+                this.syncMaterialInputs();
                 this.saveSession();
             }
 
@@ -2806,56 +3284,47 @@
 
                 const addLoadedGroup = (group, preserveOrigMatAndTransform = false) => {
                     group.updateMatrixWorld(true);
-                    
-                    // 【スキニング/モーフ崩れ防止の自動ベイク処理】
-                    // スキンドメッシュ（SkinnedMesh）の場合、ボーン影響で頂点が初期位置から飛んでしまっているため、
-                    // バインドポーズを適用して通常のMeshに安全に変換します。
-                    const meshesToProcess = [];
+
                     group.traverse(child => {
-                        if (child.isSkinnedMesh) {
-                            child.bindMode = 'attached';
-                            child.normalizeSkinWeights();
-                            // スキンドメッシュを通常メッシュに一時変換して正確な初期位置ジオメトリを取得
-                            const skinnedGeom = child.geometry.clone();
-                            skinnedGeom.applyMatrix4(child.matrixWorld);
-                            const normalMatrix = new THREE.Matrix3().getNormalMatrix(child.matrixWorld);
-                            
-                            // スキンの影響を反映するベイク処理
-                            const pos = skinnedGeom.attributes.position;
-                            const skinIndex = skinnedGeom.attributes.skinIndex;
-                            const skinWeight = skinnedGeom.attributes.skinWeight;
+                        if (child.isSkinnedMesh && child.skeleton) {
+                            child.skeleton.update();
+                            const bakedGeom = child.geometry.clone();
+                            const pos = bakedGeom.attributes.position;
+                            const skinIndex = bakedGeom.attributes.skinIndex;
+                            const skinWeight = bakedGeom.attributes.skinWeight;
                             const boneMatrices = child.skeleton.boneMatrices;
 
-                            if (skinIndex && skinWeight) {
+                            if (pos && skinIndex && skinWeight && boneMatrices) {
                                 const v = new THREE.Vector3();
-                                const tempV = new THREE.Vector3();
-                                const skinMatrix = new THREE.Matrix4();
-                                const m4 = new THREE.Matrix4();
+                                const skinned = new THREE.Vector3();
+                                const temp = new THREE.Vector3();
+                                const boneMat = new THREE.Matrix4();
 
                                 for (let i = 0; i < pos.count; i++) {
-                                    v.fromBufferAttribute(pos, i);
-                                    let x = v.x, y = v.y, z = v.z;
+                                    v.fromBufferAttribute(pos, i).applyMatrix4(child.bindMatrix);
+                                    skinned.set(0, 0, 0);
 
-                                    const idx = i * 4;
-                                    const w0 = skinWeight.getX(i);
-                                    const w1 = skinWeight.getY(i);
-                                    const w2 = skinWeight.getZ(i);
-                                    const w3 = skinWeight.getW(i);
+                                    const indices = [skinIndex.getX(i), skinIndex.getY(i), skinIndex.getZ(i), skinIndex.getW(i)];
+                                    const weights = [skinWeight.getX(i), skinWeight.getY(i), skinWeight.getZ(i), skinWeight.getW(i)];
+                                    const wSum = weights[0] + weights[1] + weights[2] + weights[3];
 
-                                    if (w0 > 0 || w1 > 0 || w2 > 0 || w3 > 0) {
-                                        skinMatrix.set(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0);
-                                        
-                                        if (w0 > 0) {
-                                            m4.fromArray(boneMatrices, skinIndex.getX(i) * 16);
-                                            skinMatrix.addScaledVector(m4, w0); // 簡易合成
+                                    if (wSum > 0) {
+                                        for (let k = 0; k < 4; k++) {
+                                            if (weights[k] > 0) {
+                                                boneMat.fromArray(boneMatrices, indices[k] * 16);
+                                                temp.copy(v).applyMatrix4(boneMat).multiplyScalar(weights[k] / wSum);
+                                                skinned.add(temp);
+                                            }
                                         }
-                                        // 座標適用
-                                        v.applyMatrix4(child.bindMatrix);
-                                        // 位置ズレ防止のため通常のワールド行列で確定
+                                        skinned.applyMatrix4(child.bindMatrixInverse);
+                                        pos.setXYZ(i, skinned.x, skinned.y, skinned.z);
                                     }
                                 }
+                                pos.needsUpdate = true;
                             }
-                            child.geometry = skinnedGeom;
+                            bakedGeom.deleteAttribute('skinIndex');
+                            bakedGeom.deleteAttribute('skinWeight');
+                            child.geometry = bakedGeom;
                         }
                     });
 
