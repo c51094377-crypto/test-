@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio — Split & Vertex Editor</title>
+<title>Afoli 3D Bike Studio — Keyboard & Vertex Editor</title>
 <style>
   html, body {
     margin: 0;
@@ -130,6 +130,16 @@
     color: #8ce99a;
     margin-bottom: 4px;
   }
+  .shortcut-note {
+    margin: 0 8px 8px;
+    padding: 7px 9px;
+    background: #1c242b;
+    border: 1px solid #2d3e4a;
+    border-radius: 6px;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #b8d0de;
+  }
   .outliner-list {
     flex: 1;
     overflow-y: auto;
@@ -233,6 +243,10 @@
     padding: 4px 6px;
     font-size: 11px;
   }
+  .prop-row input[type="text"]:focus {
+    outline: 2px solid #4cd497;
+    border-color: #4cd497;
+  }
   .prop-row input[type="color"] {
     width: 36px;
     height: 22px;
@@ -313,7 +327,8 @@
     color: #4a5568;
     border-color: #e2e8f0;
   }
-  body.light-theme .guide-box {
+  body.light-theme .guide-box,
+  body.light-theme .shortcut-note {
     background: #edf2f7;
     border-color: #cbd5e0;
     color: #2d3748;
@@ -377,7 +392,7 @@
   <header>
     <div class="brand">
       <span>AFOLI 3D STUDIO</span>
-      <span class="badge">SPLIT • VERTEX • MIRROR</span>
+      <span class="badge">WASD • DEL • TAB • SPACE</span>
     </div>
     <div class="toolbar" id="toolbar">
       <button data-add="cube">+ Cube</button>
@@ -388,7 +403,7 @@
       <button data-add="octahedron">+ Octahedron</button>
       <button id="btn-add-light">+ Light</button>
       <button id="btn-add-camera">+ Camera</button>
-      <button id="btn-undo">Undo</button>
+      <button id="btn-undo">Undo (Tab)</button>
       <button id="btn-clear" class="danger">Clear Scene</button>
       <button id="btn-export-obj">Export OBJ</button>
       <button id="btn-export-json">Export JSON</button>
@@ -407,13 +422,20 @@
           <button id="btn-next-guide" style="flex:1; padding:3px 6px;">次へ</button>
         </div>
       </div>
+      <div class="shortcut-note">
+        <strong>ショートカット:</strong><br>
+        ・<strong>WASD</strong>: 頂点編集モードON＋選択頂点を移動（W/S: 前後Z, A/D: 左右X）<br>
+        ・<strong>Delete / Backspace</strong>: 選択メッシュ削除<br>
+        ・<strong>Tab</strong>: 一つ戻る（Undo）<br>
+        ・<strong>Space</strong>: 名称入力欄へフォーカス
+      </div>
       <div class="outliner-list" id="outliner-list"></div>
     </aside>
 
     <div id="viewport-wrap">
       <canvas id="viewport"></canvas>
       <div class="hud-badge" id="hud-badge">
-        モード: <strong>直接タッチ選択</strong>｜メッシュを直接タップして選択
+        モード: <strong>直接タッチ選択</strong>｜WASD: 頂点編集 ｜ Del: 削除 ｜ Tab: 戻る ｜ Space: 名称
       </div>
     </div>
 
@@ -442,7 +464,7 @@
       <div id="vertex-panel" class="prop-section" style="display:none; background:#1c2520;">
         <h4>選択中の頂点座標 <span id="vertex-index-label" style="color:#4cd497;">#none</span></h4>
         <div style="font-size:10px; color:#a8c5b5; margin-bottom:6px;">
-          同じ位置の共有頂点も自動で連動します。頂点をタッチ/ドラッグまたは数値入力で動かしてください（水色の線が頂点法線）。
+          W/S: 前後(Z)、A/D: 左右(X) で頂点を動かせます。頂点タッチ/ドラッグや数値入力にも対応。
         </div>
         <div class="xyz-grid">
           <div class="xyz-cell"><span>VX</span><input type="number" step="0.05" id="vtx-x"></div>
@@ -460,7 +482,7 @@
 
       <div id="selection-props" style="display:none;">
         <div class="prop-section">
-          <h4>基本設定</h4>
+          <h4>基本設定（Spaceで名称入力）</h4>
           <div class="prop-row">
             <label>名前</label>
             <input type="text" id="prop-name">
@@ -1056,7 +1078,6 @@ function mirrorApplySymmetryX() {
   refreshUI();
 }
 
-// 辺の分割（数値指定で細分化）
 function subdivideGeometryGrid(geometry, splits) {
   const src = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   const posAttr = src.getAttribute('position');
@@ -1121,7 +1142,6 @@ function subdivideSelectedEdges() {
   refreshUI();
 }
 
-// 選択グループ内の子メッシュを独立パーツとして分割
 function separateSelectedMeshes() {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh' || selectedItem.isMesh) return;
   const childMeshes = [];
@@ -1207,6 +1227,7 @@ function getFirstEditableMesh(item) {
 }
 
 function rebuildVertexOverlays() {
+  const keepIdx = selectedVertexIndex;
   clearVertexOverlays();
   if (!vertexEditMode || !selectedItem || selectedItem.userData.kind !== 'mesh') return;
 
@@ -1251,6 +1272,14 @@ function rebuildVertexOverlays() {
   const normMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
   vertexNormalsLines = new THREE.LineSegments(normGeo, normMat);
   scene.add(vertexNormalsLines);
+
+  if (keepIdx !== null && keepIdx < pos.count) {
+    selectedVertexIndex = keepIdx;
+    syncVertexInputsFromSelected();
+  } else if (pos.count > 0) {
+    selectedVertexIndex = 0;
+    syncVertexInputsFromSelected();
+  }
 }
 
 function setVertexEditMode(enabled) {
@@ -1297,6 +1326,31 @@ function applyVertexInputsToSelected() {
 ['vtx-x', 'vtx-y', 'vtx-z'].forEach((id) => {
   document.getElementById(id).addEventListener('change', applyVertexInputsToSelected);
 });
+
+// WASDによる頂点移動（W/S: 前後Z, A/D: 左右X）
+function nudgeSelectedVertexWASD(dx, dz) {
+  if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
+  if (!vertexEditMode) {
+    setVertexEditMode(true);
+  }
+  const targetMesh = getFirstEditableMesh(selectedItem);
+  if (!targetMesh || !targetMesh.geometry) return;
+  const pos = targetMesh.geometry.getAttribute('position');
+  if (!pos || pos.count === 0) return;
+  if (selectedVertexIndex === null || selectedVertexIndex >= pos.count) {
+    selectedVertexIndex = 0;
+  }
+  saveHistory();
+  const nextVec = new THREE.Vector3(
+    pos.getX(selectedVertexIndex) + dx,
+    pos.getY(selectedVertexIndex),
+    pos.getZ(selectedVertexIndex) + dz
+  );
+  moveCoincidentVertices(targetMesh.geometry, selectedVertexIndex, nextVec);
+  rebuildVertexOverlays();
+  syncVertexInputsFromSelected();
+  refreshUI();
+}
 
 function saveHistory() {
   const snapshot = editableItems.map((item) => {
@@ -1429,6 +1483,7 @@ function duplicateItem(item) {
 }
 
 function deleteItem(item) {
+  if (!item) return;
   saveHistory();
   const idx = editableItems.indexOf(item);
   if (idx !== -1) editableItems.splice(idx, 1);
@@ -1457,9 +1512,9 @@ function updateHudBadge() {
   const hud = document.getElementById('hud-badge');
   const camName = activeCamera === mainCamera ? 'MainCamera' : 'CustomCamera';
   if (vertexEditMode && selectedItem) {
-    hud.innerHTML = `モード: <strong>頂点編集（共有頂点連動・法線表示）</strong>｜対象: <strong>${selectedItem.userData.partName}</strong>｜カメラ: ${camName}`;
+    hud.innerHTML = `モード: <strong>頂点編集（WASD移動・法線表示）</strong>｜対象: <strong>${selectedItem.userData.partName}</strong>｜カメラ: ${camName}`;
   } else {
-    hud.innerHTML = `モード: <strong>直接タッチ選択</strong>｜カメラ: <strong>${camName}</strong>`;
+    hud.innerHTML = `モード: <strong>直接タッチ選択</strong>｜WASD: 頂点編集 ｜ Del: 削除 ｜ Tab: 戻る ｜ Space: 名称`;
   }
 }
 
@@ -1852,12 +1907,12 @@ const guideSteps = [
     text: 'ビューポート上のメッシュやパーツを直接タップ/クリックすると即座に選択されます。選択中は緑色の枠（BoxHelper）で対象が明確に表示されます。'
   },
   {
-    title: 'STEP 2/5: 辺を分割（数値指定）',
-    text: 'パーツを選び、「分割数」に2〜8の数字を入れて「辺を分割」を押すと、面が裂けずに細かな頂点を増やせます。'
+    title: 'STEP 2/5: WASDで頂点編集',
+    text: 'メッシュを選んでW/A/S/Dを押すと頂点編集モードになり、頂点を移動できます。Tabで一つ戻る、Deleteで削除、Spaceで名称編集が可能です。'
   },
   {
-    title: 'STEP 3/5: パーツ分割と頂点編集',
-    text: '複数メッシュを持つパーツは「選択メッシュをパーツ分割」で個別に切り離せます。「頂点編集 (法線表示)」で頂点と法線を確認しながら形状を調整しましょう。'
+    title: 'STEP 3/5: 辺分割・パーツ分割',
+    text: '「分割数」に2〜8の数字を入れて「辺を分割」を押すと細分化でき、複数メッシュを持つパーツは「選択メッシュをパーツ分割」で切り離せます。'
   },
   {
     title: 'STEP 4/5: ミラー・鏡面・ガラス',
@@ -1882,6 +1937,51 @@ document.getElementById('btn-prev-guide').addEventListener('click', () => {
 document.getElementById('btn-next-guide').addEventListener('click', () => {
   guideIdx = (guideIdx + 1) % guideSteps.length;
   renderGuide();
+});
+
+// グローバルキーボード操作（WASD: 頂点編集, Delete: メッシュ削除, Tab: 一つ戻る, Space: 名称）
+window.addEventListener('keydown', (e) => {
+  const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+  const isTyping = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    undo();
+    return;
+  }
+
+  if (isTyping) return;
+
+  const key = e.key.toLowerCase();
+  const step = 0.08;
+
+  if (key === 'w') {
+    e.preventDefault();
+    nudgeSelectedVertexWASD(0, step);
+  } else if (key === 's') {
+    e.preventDefault();
+    nudgeSelectedVertexWASD(0, -step);
+  } else if (key === 'a') {
+    e.preventDefault();
+    nudgeSelectedVertexWASD(-step, 0);
+  } else if (key === 'd') {
+    e.preventDefault();
+    nudgeSelectedVertexWASD(step, 0);
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selectedItem) {
+      e.preventDefault();
+      deleteItem(selectedItem);
+    }
+  } else if (e.code === 'Space' || e.key === ' ') {
+    e.preventDefault();
+    if (!selectedItem && editableItems.length > 0) {
+      selectItem(editableItems[0]);
+    }
+    if (selectedItem) {
+      propName.focus();
+      propName.select();
+    }
+  }
 });
 
 const raycaster = new THREE.Raycaster();
