@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio</title>
+<title>Afoli 3D Bike Studio — Vertex & Scene Editor</title>
 <style>
   html, body {
     margin: 0;
@@ -14,6 +14,7 @@
     color: #e8ecf1;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
     user-select: none;
+    touch-action: none;
   }
   #app {
     display: flex;
@@ -22,23 +23,23 @@
     height: 100%;
   }
   header {
-    height: 48px;
+    min-height: 48px;
     background: #1c2129;
     border-bottom: 1px solid #2d3542;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px;
+    padding: 4px 10px;
     gap: 8px;
     z-index: 10;
   }
   .brand {
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
     letter-spacing: 0.04em;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     white-space: nowrap;
   }
   .brand span.badge {
@@ -51,16 +52,19 @@
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
+  }
+  button, select, input {
+    font-family: inherit;
   }
   button {
     background: #28303d;
     color: #e8ecf1;
     border: 1px solid #3c475a;
     border-radius: 5px;
-    padding: 5px 9px;
-    font-size: 12px;
+    padding: 4px 8px;
+    font-size: 11px;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
   }
@@ -69,9 +73,15 @@
     border-color: #556580;
   }
   button.active {
-    background: #3b6e52;
-    border-color: #5da37c;
+    background: #2e7d5b;
+    border-color: #58c494;
     color: #ffffff;
+    font-weight: 600;
+  }
+  button.warn {
+    background: #6b4e16;
+    border-color: #a87b23;
+    color: #fff3cd;
   }
   button.danger {
     background: #4a2428;
@@ -87,7 +97,7 @@
     position: relative;
   }
   aside.left {
-    width: 240px;
+    width: 245px;
     background: #191d24;
     border-right: 1px solid #2d3542;
     display: flex;
@@ -95,7 +105,7 @@
     overflow: hidden;
   }
   aside.right {
-    width: 280px;
+    width: 295px;
     background: #191d24;
     border-left: 1px solid #2d3542;
     display: flex;
@@ -105,10 +115,9 @@
   .panel-title {
     font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     color: #9aa7b8;
-    padding: 10px 12px 6px;
+    padding: 9px 12px 6px;
     border-bottom: 1px solid #252c37;
   }
   .guide-box {
@@ -138,7 +147,7 @@
     padding: 6px 8px;
     margin-bottom: 3px;
     border-radius: 5px;
-    font-size: 12px;
+    font-size: 11px;
     cursor: pointer;
     background: #202630;
     border: 1px solid transparent;
@@ -147,8 +156,9 @@
     background: #28303d;
   }
   .outliner-item.selected {
-    background: #2b4c3b;
-    border-color: #549672;
+    background: #254a3a;
+    border-color: #4cd497;
+    box-shadow: inset 3px 0 0 #4cd497;
   }
   .outliner-name {
     overflow: hidden;
@@ -158,8 +168,8 @@
   }
   .outliner-actions {
     display: flex;
-    gap: 4px;
-    margin-left: 6px;
+    gap: 3px;
+    margin-left: 4px;
   }
   .outliner-actions button {
     padding: 2px 5px;
@@ -175,6 +185,23 @@
     width: 100%;
     height: 100%;
     display: block;
+    touch-action: none;
+  }
+  .hud-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(20, 25, 33, 0.88);
+    border: 1px solid #3b475c;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: #e8ecf1;
+    pointer-events: none;
+    line-height: 1.4;
+  }
+  .hud-badge strong {
+    color: #4cd497;
   }
   .prop-section {
     padding: 10px 12px;
@@ -184,6 +211,9 @@
     margin: 0 0 8px;
     font-size: 12px;
     color: #dbe3ee;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
   .prop-row {
     display: flex;
@@ -195,7 +225,7 @@
   }
   .prop-row label {
     color: #aeb9c7;
-    min-width: 58px;
+    min-width: 64px;
   }
   .prop-row input[type="number"],
   .prop-row select,
@@ -242,6 +272,14 @@
     font-size: 11px;
     margin-top: 2px;
   }
+  .btn-row {
+    display: flex;
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .btn-row button {
+    flex: 1;
+  }
   footer.statusbar {
     height: 28px;
     background: #1c2129;
@@ -257,9 +295,10 @@
   .status-left, .status-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     white-space: nowrap;
   }
+
   body.light-theme {
     background: #eef2f6;
     color: #1a202c;
@@ -293,7 +332,7 @@
   }
   body.light-theme .outliner-item.selected {
     background: #c6f6d5;
-    border-color: #38a169;
+    border-color: #2f855a;
   }
   body.light-theme button {
     background: #edf2f7;
@@ -343,7 +382,7 @@
   <header>
     <div class="brand">
       <span>AFOLI 3D STUDIO</span>
-      <span class="badge">#/model3d • 1/10 BIKE</span>
+      <span class="badge">VERTEX • MIRROR • SPLIT</span>
     </div>
     <div class="toolbar" id="toolbar">
       <button data-add="cube">+ Cube</button>
@@ -352,6 +391,8 @@
       <button data-add="cylinder">+ Cylinder</button>
       <button data-add="cone">+ Cone</button>
       <button data-add="octahedron">+ Octahedron</button>
+      <button id="btn-add-light">+ Light</button>
+      <button id="btn-add-camera">+ Camera</button>
       <button id="btn-undo">Undo</button>
       <button id="btn-clear" class="danger">Clear Scene</button>
       <button id="btn-export-obj">Export OBJ</button>
@@ -364,8 +405,8 @@
     <aside class="left">
       <div class="panel-title">初心者ガイド & パーツ一覧</div>
       <div class="guide-box">
-        <div class="guide-step" id="guide-step-title">STEP 1/5: 視点操作に慣れる</div>
-        <div id="guide-step-text">左ドラッグで回転、右ドラッグで平行移動、ホイールで拡大縮小します。3面図（全長2160mm・全高1200mm・全幅860mm）を1/10スケール（1単位=100mm）で再現しています。</div>
+        <div class="guide-step" id="guide-step-title">STEP 1/5: 直接タッチ選択</div>
+        <div id="guide-step-text">ビューポート上のメッシュやパーツを直接タップ/クリックすると即座に選択されます。選択中は緑色の枠（BoxHelper）で対象が明確に表示されます。</div>
         <div style="margin-top:6px; display:flex; gap:4px;">
           <button id="btn-prev-guide" style="flex:1; padding:3px 6px;">前へ</button>
           <button id="btn-next-guide" style="flex:1; padding:3px 6px;">次へ</button>
@@ -376,16 +417,49 @@
 
     <div id="viewport-wrap">
       <canvas id="viewport"></canvas>
+      <div class="hud-badge" id="hud-badge">
+        モード: <strong>オブジェクト選択</strong>｜メッシュを直接タッチして選択
+      </div>
     </div>
 
     <aside class="right" id="inspector">
       <div class="panel-title">プロパティインスペクター</div>
-      <div class="prop-section" id="no-selection">
-        <h4>パーツが選択されていません</h4>
-        <div style="font-size:11px; color:#9aa7b8; line-height:1.5;">
-          ビューポート内のバイクパーツをクリックするか、左のリストから選択して位置・回転・スケール・色や質感を調整できます。
+
+      <div class="prop-section">
+        <h4>編集モード・ミラー・辺分割</h4>
+        <div class="btn-row" style="margin-bottom:8px;">
+          <button id="btn-vertex-mode">頂点編集 (法線表示)</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:8px;">
+          <button id="btn-mirror-x">ミラー複製 (X軸)</button>
+          <button id="btn-mirror-apply">左右対称適用</button>
+        </div>
+        <div class="prop-row">
+          <label>分割数 (辺)</label>
+          <input type="number" id="split-count" min="2" max="12" step="1" value="2">
+          <button id="btn-subdivide">辺を分割</button>
         </div>
       </div>
+
+      <div id="vertex-panel" class="prop-section" style="display:none; background:#1c2520;">
+        <h4>選択中の頂点座標 <span id="vertex-index-label" style="color:#4cd497;">#none</span></h4>
+        <div style="font-size:10px; color:#a8c5b5; margin-bottom:6px;">
+          頂点（緑/黄の点）を直接タッチ/ドラッグするか、下の数値で動かしてください。水色の線が頂点法線です。
+        </div>
+        <div class="xyz-grid">
+          <div class="xyz-cell"><span>VX</span><input type="number" step="0.05" id="vtx-x"></div>
+          <div class="xyz-cell"><span>VY</span><input type="number" step="0.05" id="vtx-y"></div>
+          <div class="xyz-cell"><span>VZ</span><input type="number" step="0.05" id="vtx-z"></div>
+        </div>
+      </div>
+
+      <div class="prop-section" id="no-selection">
+        <h4>対象が選択されていません</h4>
+        <div style="font-size:11px; color:#9aa7b8; line-height:1.5;">
+          ビューポート内のメッシュを直接タッチするか、左のリストからパーツ・ライト・カメラを選択してください。
+        </div>
+      </div>
+
       <div id="selection-props" style="display:none;">
         <div class="prop-section">
           <h4>基本設定</h4>
@@ -420,8 +494,18 @@
           </div>
         </div>
 
-        <div class="prop-section">
-          <h4>マテリアル & シェーディング</h4>
+        <div class="prop-section" id="mesh-mat-section">
+          <h4>マテリアル & 質感（鏡面・ガラス対応）</h4>
+          <div class="prop-row">
+            <label>プリセット</label>
+            <select id="prop-preset">
+              <option value="custom">カスタム維持</option>
+              <option value="mirror">鏡面 (Mirror)</option>
+              <option value="glass">ガラス (Glass)</option>
+              <option value="matte">マット (Matte)</option>
+              <option value="olive">オリーブドラブ</option>
+            </select>
+          </div>
           <div class="prop-row">
             <label>カラー</label>
             <input type="color" id="prop-color">
@@ -435,12 +519,36 @@
             <input type="range" min="0" max="1" step="0.02" id="prop-metalness">
           </div>
           <div class="prop-row">
+            <label>透明度</label>
+            <input type="range" min="0.05" max="1" step="0.02" id="prop-opacity">
+          </div>
+          <div class="prop-row">
             <label>表示モード</label>
             <select id="prop-shading">
               <option value="solid">ソリッド</option>
               <option value="wireframe">ワイヤーフレーム</option>
               <option value="flat">フラットシェーディング</option>
             </select>
+          </div>
+        </div>
+
+        <div class="prop-section" id="light-prop-section" style="display:none;">
+          <h4>ライト設定</h4>
+          <div class="prop-row">
+            <label>光の色</label>
+            <input type="color" id="light-color">
+          </div>
+          <div class="prop-row">
+            <label>光量</label>
+            <input type="number" step="0.2" min="0" id="light-intensity">
+          </div>
+        </div>
+
+        <div class="prop-section" id="camera-prop-section" style="display:none;">
+          <h4>カメラ視点設定</h4>
+          <div class="btn-row">
+            <button id="btn-use-camera">このカメラ視点に切替</button>
+            <button id="btn-use-main-camera">メイン視点に戻す</button>
           </div>
         </div>
       </div>
@@ -463,6 +571,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const canvas = document.getElementById('viewport');
 const wrap = document.getElementById('viewport-wrap');
@@ -470,48 +579,49 @@ const wrap = document.getElementById('viewport-wrap');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101318);
 
-const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 200);
+const mainCamera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 250);
 const DEFAULT_CAM_POS = new THREE.Vector3(14.5, 8.5, 16.5);
 const DEFAULT_TARGET = new THREE.Vector3(0, 4.8, 0);
-camera.position.copy(DEFAULT_CAM_POS);
+mainCamera.position.copy(DEFAULT_CAM_POS);
+
+let activeCamera = mainCamera;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(wrap.clientWidth, wrap.clientHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 
-const controls = new OrbitControls(camera, renderer.domElement);
+// 鏡面・ガラスのリアルな反射のための環境マップ
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envTexture;
+
+const controls = new OrbitControls(activeCamera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.target.copy(DEFAULT_TARGET);
 controls.update();
 
-// ライティング（3面図のオリーブドラブ・マットブラック・クローム・テールランプを美しく見せる構成）
-const hemiLight = new THREE.HemisphereLight(0xf0f5fa, 0x2b313a, 1.05);
+// 基本ライティング
+const hemiLight = new THREE.HemisphereLight(0xf0f5fa, 0x2b313a, 1.0);
 hemiLight.position.set(0, 25, 0);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.85);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
 dirLight.position.set(12, 20, 14);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 2048;
 dirLight.shadow.mapSize.height = 2048;
-dirLight.shadow.camera.near = 2;
-dirLight.shadow.camera.far = 60;
-const d = 16;
-dirLight.shadow.camera.left = -d;
-dirLight.shadow.camera.right = d;
-dirLight.shadow.camera.top = d;
-dirLight.shadow.camera.bottom = -d;
 dirLight.shadow.bias = -0.0005;
 scene.add(dirLight);
 
-const rimLight = new THREE.DirectionalLight(0x9bc4e2, 0.75);
+const rimLight = new THREE.DirectionalLight(0x9bc4e2, 0.7);
 rimLight.position.set(-14, 10, -12);
 scene.add(rimLight);
 
-// グリッドと軸（1単位 = 100mm、3面図スケール 1/10 基準で全長21.6・全高12.0・全幅8.6）
 const gridHelper = new THREE.GridHelper(40, 40, 0x4b586e, 0x242b36);
 scene.add(gridHelper);
 
@@ -519,93 +629,84 @@ const axesHelper = new THREE.AxesHelper(4.0);
 axesHelper.position.set(0, 0.01, 0);
 scene.add(axesHelper);
 
-// バイク用マテリアルプリセット
-const oliveDrabMat = () => new THREE.MeshStandardMaterial({
-  color: 0x556448,
-  roughness: 0.52,
-  metalness: 0.18
-});
-const frameOliveMat = () => new THREE.MeshStandardMaterial({
-  color: 0x48553d,
-  roughness: 0.48,
-  metalness: 0.35
-});
-const engineBlackMat = () => new THREE.MeshStandardMaterial({
-  color: 0x23262b,
-  roughness: 0.58,
-  metalness: 0.55
-});
-const tireRubberMat = () => new THREE.MeshStandardMaterial({
-  color: 0x1a1c20,
-  roughness: 0.88,
-  metalness: 0.05
-});
-const seatMat = () => new THREE.MeshStandardMaterial({
-  color: 0x26282c,
-  roughness: 0.78,
-  metalness: 0.05
-});
-const chromeMat = () => new THREE.MeshStandardMaterial({
-  color: 0xd0d7de,
-  roughness: 0.22,
-  metalness: 0.88
-});
-const amberMat = () => new THREE.MeshStandardMaterial({
-  color: 0xe67e22,
-  roughness: 0.32,
-  metalness: 0.1
-});
-const redLensMat = () => new THREE.MeshStandardMaterial({
-  color: 0xc0392b,
-  roughness: 0.28,
-  metalness: 0.12
-});
-const headlightMat = () => new THREE.MeshStandardMaterial({
-  color: 0xf4f7fb,
-  roughness: 0.15,
-  metalness: 0.3
-});
+// 選択ハイライト用BoxHelper
+const selectionBoxHelper = new THREE.BoxHelper(new THREE.Object3D(), 0x4cd497);
+selectionBoxHelper.visible = false;
+scene.add(selectionBoxHelper);
 
-// パーツ管理
+// 頂点編集用オーバーレイ（頂点ポイント ＋ 頂点法線ライン）
+let vertexPointsMesh = null;
+let vertexNormalsLines = null;
+let vertexEditMode = false;
+let selectedVertexIndex = null;
+let isDraggingVertex = false;
+const vertexDragPlane = new THREE.Plane();
+const vertexDragIntersect = new THREE.Vector3();
+
+// マテリアル生成ヘルパー
+function makeMat(colorHex, roughness = 0.5, metalness = 0.2, opacity = 1.0) {
+  const transparent = opacity < 0.999;
+  return new THREE.MeshPhysicalMaterial({
+    color: colorHex,
+    roughness,
+    metalness,
+    opacity,
+    transparent,
+    transmission: transparent ? 0.65 : 0.0,
+    ior: transparent ? 1.5 : 1.45,
+    thickness: transparent ? 0.6 : 0.0,
+    side: transparent ? THREE.DoubleSide : THREE.FrontSide
+  });
+}
+
+const oliveDrabMat = () => makeMat(0x556448, 0.52, 0.18, 1.0);
+const frameOliveMat = () => makeMat(0x48553d, 0.48, 0.35, 1.0);
+const engineBlackMat = () => makeMat(0x23262b, 0.58, 0.55, 1.0);
+const tireRubberMat = () => makeMat(0x1a1c20, 0.88, 0.05, 1.0);
+const seatMat = () => makeMat(0x26282c, 0.78, 0.05, 1.0);
+const chromeMat = () => makeMat(0xd0d7de, 0.22, 0.88, 1.0);
+const amberMat = () => makeMat(0xe67e22, 0.32, 0.1, 1.0);
+const redLensMat = () => makeMat(0xc0392b, 0.28, 0.12, 1.0);
+const headlightMat = () => makeMat(0xf4f7fb, 0.15, 0.3, 1.0);
+
 const bikeGroup = new THREE.Group();
 bikeGroup.name = 'OffroadBike_1_10';
 scene.add(bikeGroup);
 
-const editableParts = []; // { mesh, name, shadingMode }
-let selectedPart = null;
+const editableItems = []; // { obj, name, kind: 'mesh'|'light'|'camera', shadingMode }
+let selectedItem = null;
 const historyStack = [];
 const MAX_HISTORY = 25;
 
-function registerPart(mesh, name, shadingMode = 'solid') {
-  mesh.userData.partName = name;
-  mesh.userData.shadingMode = shadingMode;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.traverse((child) => {
-    if (child.isMesh) {
-      child.castShadow = true;
-      child.receiveShadow = true;
-      child.userData.ownerGroup = mesh;
-    }
-  });
-  bikeGroup.add(mesh);
-  editableParts.push(mesh);
-  return mesh;
+function registerItem(obj, name, kind = 'mesh', shadingMode = 'solid') {
+  obj.userData.partName = name;
+  obj.userData.kind = kind;
+  obj.userData.shadingMode = shadingMode;
+  if (kind === 'mesh') {
+    obj.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        child.userData.ownerItem = obj;
+      }
+    });
+    bikeGroup.add(obj);
+  } else {
+    scene.add(obj);
+  }
+  editableItems.push(obj);
+  return obj;
 }
 
-// ブロックタイヤ＋スポークホイール生成ヘルパー
 function createOffroadWheel(name, radius, width, zPos, yPos) {
   const wheelGroup = new THREE.Group();
   wheelGroup.name = name;
   wheelGroup.position.set(0, yPos, zPos);
 
-  // タイヤ本体
   const tireGeo = new THREE.TorusGeometry(radius - width * 0.45, width * 0.48, 16, 48);
   tireGeo.rotateY(Math.PI / 2);
-  const tireMesh = new THREE.Mesh(tireGeo, tireRubberMat());
-  wheelGroup.add(tireMesh);
+  wheelGroup.add(new THREE.Mesh(tireGeo, tireRubberMat()));
 
-  // ブロックラグ（オフロードタイヤの角ばったトレッド）
   const lugCount = 28;
   const lugGeo = new THREE.BoxGeometry(width * 0.96, 0.16, 0.26);
   const lugMat = tireRubberMat();
@@ -617,54 +718,40 @@ function createOffroadWheel(name, radius, width, zPos, yPos) {
     wheelGroup.add(lug);
   }
 
-  // リム（金属リング）
   const rimRadius = radius * 0.66;
   const rimGeo = new THREE.TorusGeometry(rimRadius, 0.07, 10, 36);
   rimGeo.rotateY(Math.PI / 2);
-  const rimMesh = new THREE.Mesh(rimGeo, chromeMat());
-  wheelGroup.add(rimMesh);
+  wheelGroup.add(new THREE.Mesh(rimGeo, chromeMat()));
 
-  // ハブ
   const hubGeo = new THREE.CylinderGeometry(0.32, 0.32, width * 0.85, 20);
   hubGeo.rotateZ(Math.PI / 2);
-  const hubMesh = new THREE.Mesh(hubGeo, engineBlackMat());
-  wheelGroup.add(hubMesh);
+  wheelGroup.add(new THREE.Mesh(hubGeo, engineBlackMat()));
 
-  // スポーク（左右交差）
   const spokeGeo = new THREE.CylinderGeometry(0.015, 0.015, rimRadius * 0.96, 6);
   const spokeMat = chromeMat();
   for (let s = 0; s < 18; s++) {
     const a = (s / 18) * Math.PI * 2;
     const spoke = new THREE.Mesh(spokeGeo, spokeMat);
     const side = s % 2 === 0 ? 0.14 : -0.14;
-    spoke.position.set(
-      side * 0.5,
-      Math.cos(a) * (rimRadius * 0.48),
-      Math.sin(a) * (rimRadius * 0.48)
-    );
+    spoke.position.set(side * 0.5, Math.cos(a) * (rimRadius * 0.48), Math.sin(a) * (rimRadius * 0.48));
     spoke.rotation.x = -a + (s % 2 === 0 ? 0.22 : -0.22);
     wheelGroup.add(spoke);
   }
 
-  // ブレーキディスク
   const discGeo = new THREE.CylinderGeometry(rimRadius * 0.78, rimRadius * 0.78, 0.04, 28);
   discGeo.rotateZ(Math.PI / 2);
   const discMesh = new THREE.Mesh(discGeo, chromeMat());
   discMesh.position.set(-width * 0.36, 0, 0);
   wheelGroup.add(discMesh);
 
-  return registerPart(wheelGroup, name);
+  return registerItem(wheelGroup, name, 'mesh');
 }
 
-// 3面図（全長約2160mm=21.6、全高約1200mm=12.0、全幅約860mm=8.6、1単位=100mm）に基づくバイク構築
 function buildInitialBike() {
-  // 前後輪（Z: +前輪側、-後輪側）
   createOffroadWheel('FrontWheel_18in', 3.45, 0.95, 7.35, 3.45);
   createOffroadWheel('RearWheel_17in', 3.25, 1.15, -7.25, 3.25);
 
-  // フロントフォーク＆ラバーブーツ
   const forkGroup = new THREE.Group();
-  forkGroup.name = 'FrontFork_Boots';
   const forkAngle = -0.36;
   [-0.68, 0.68].forEach((xOff) => {
     const lowerLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.5, 16), engineBlackMat());
@@ -672,7 +759,6 @@ function buildInitialBike() {
     lowerLeg.rotation.x = forkAngle;
     forkGroup.add(lowerLeg);
 
-    // 蛇腹ブーツ
     for (let b = 0; b < 6; b++) {
       const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 16), tireRubberMat());
       const t = b - 2.5;
@@ -686,11 +772,9 @@ function buildInitialBike() {
     upperTube.rotation.x = forkAngle;
     forkGroup.add(upperTube);
   });
-  registerPart(forkGroup, 'FrontFork_Boots');
+  registerItem(forkGroup, 'FrontFork_Boots', 'mesh');
 
-  // フロントフェンダー（ハイマウント・桜マーク風エンブレム付き）
   const frontFenderGroup = new THREE.Group();
-  frontFenderGroup.name = 'FrontFender';
   const ffArc = new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.1, 12, 24, Math.PI * 0.42), oliveDrabMat());
   ffArc.rotation.y = Math.PI / 2;
   ffArc.rotation.x = 0.35;
@@ -703,18 +787,13 @@ function buildInitialBike() {
   ffBlade.rotation.x = 0.48;
   frontFenderGroup.add(ffBlade);
 
-  const emblem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.28, 0.04, 5),
-    new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.4 })
-  );
+  const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 5), makeMat(0xf4f6f8, 0.4, 0.05, 1.0));
   emblem.position.set(0, 6.68, 9.72);
   emblem.rotation.x = 0.48;
   frontFenderGroup.add(emblem);
-  registerPart(frontFenderGroup, 'FrontFender');
+  registerItem(frontFenderGroup, 'FrontFender', 'mesh');
 
-  // フロントカウル・角型ヘッドライト・ウインカー・ガード
   const frontMaskGroup = new THREE.Group();
-  frontMaskGroup.name = 'FrontCowl_Headlight';
   const cowlShell = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.65, 1.15), oliveDrabMat());
   cowlShell.position.set(0, 9.85, 5.25);
   cowlShell.rotation.x = -0.22;
@@ -736,16 +815,13 @@ function buildInitialBike() {
     frontMaskGroup.add(blinker);
   });
 
-  // フロントバンパーパイプ
   const frontGuard = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.06, 8, 20, Math.PI), frameOliveMat());
   frontGuard.position.set(0, 9.25, 5.95);
   frontGuard.rotation.x = Math.PI / 2;
   frontMaskGroup.add(frontGuard);
-  registerPart(frontMaskGroup, 'FrontCowl_Headlight');
+  registerItem(frontMaskGroup, 'FrontCowl_Headlight', 'mesh');
 
-  // ハンドルバー＆ラウンドミラー
   const handleGroup = new THREE.Group();
-  handleGroup.name = 'Handlebar_Mirrors';
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7.6, 12), engineBlackMat());
   bar.rotation.z = Math.PI / 2;
   bar.position.set(0, 10.65, 4.35);
@@ -768,11 +844,9 @@ function buildInitialBike() {
     mirrorHead.position.set(xMirror, 11.95, 4.4);
     handleGroup.add(mirrorHead);
   });
-  registerPart(handleGroup, 'Handlebar_Mirrors');
+  registerItem(handleGroup, 'Handlebar_Mirrors', 'mesh');
 
-  // 燃料タンク＆タンクキャップ
   const tankGroup = new THREE.Group();
-  tankGroup.name = 'FuelTank';
   const tankMain = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.75, 3.85), oliveDrabMat());
   tankMain.position.set(0, 8.75, 2.25);
   tankMain.rotation.x = 0.24;
@@ -786,11 +860,9 @@ function buildInitialBike() {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.18, 20), engineBlackMat());
   cap.position.set(0, 9.72, 2.65);
   tankGroup.add(cap);
-  registerPart(tankGroup, 'FuelTank');
+  registerItem(tankGroup, 'FuelTank', 'mesh');
 
-  // シート
   const seatGroup = new THREE.Group();
-  seatGroup.name = 'Seat';
   const seatMain = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.72, 6.2), seatMat());
   seatMain.position.set(0, 8.35, -2.35);
   seatMain.rotation.x = -0.05;
@@ -800,11 +872,9 @@ function buildInitialBike() {
   seatTail.position.set(0, 8.52, -5.65);
   seatTail.rotation.x = 0.08;
   seatGroup.add(seatTail);
-  registerPart(seatGroup, 'Seat');
+  registerItem(seatGroup, 'Seat', 'mesh');
 
-  // 空冷単気筒エンジン＆エキゾーストパイプ
   const engineGroup = new THREE.Group();
-  engineGroup.name = 'Engine_Exhaust';
   const crankCase = new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.2, 2.6), engineBlackMat());
   crankCase.position.set(0, 5.15, 0.65);
   engineGroup.add(crankCase);
@@ -821,7 +891,6 @@ function buildInitialBike() {
   head.rotation.x = -0.25;
   engineGroup.add(head);
 
-  // エキゾーストパイプ＆サイレンサー
   const headerPipe = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.14, 10, 20, Math.PI * 0.85), chromeMat());
   headerPipe.position.set(0.85, 6.25, 1.95);
   headerPipe.rotation.y = Math.PI / 2;
@@ -831,11 +900,9 @@ function buildInitialBike() {
   muffler.rotation.x = Math.PI / 2 - 0.18;
   muffler.position.set(1.12, 5.85, -5.85);
   engineGroup.add(muffler);
-  registerPart(engineGroup, 'Engine_Exhaust');
+  registerItem(engineGroup, 'Engine_Exhaust', 'mesh');
 
-  // フレーム・サイドカバー・スイングアーム
   const frameGroup = new THREE.Group();
-  frameGroup.name = 'Frame_SideCovers';
   const mainBeam = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 7.5), frameOliveMat());
   mainBeam.position.set(0, 7.75, -0.4);
   mainBeam.rotation.x = -0.14;
@@ -852,11 +919,9 @@ function buildInitialBike() {
     swingArm.rotation.x = -0.14;
     frameGroup.add(swingArm);
   });
-  registerPart(frameGroup, 'Frame_SideCovers');
+  registerItem(frameGroup, 'Frame_SideCovers', 'mesh');
 
-  // リアキャリア・サイドパニアガード・テールランプ
   const rearGroup = new THREE.Group();
-  rearGroup.name = 'RearCarrier_Lights';
   const rackTop = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.14, 2.65), frameOliveMat());
   rackTop.position.set(0, 8.65, -7.65);
   rearGroup.add(rackTop);
@@ -880,43 +945,354 @@ function buildInitialBike() {
   const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.25), redLensMat());
   tailLamp.position.set(0, 8.15, -9.48);
   rearGroup.add(tailLamp);
-  registerPart(rearGroup, 'RearCarrier_Lights');
+  registerItem(rearGroup, 'RearCarrier_Lights', 'mesh');
 }
 
-// 履歴保存（Undo用）
+// プリミティブ追加
+let primCounter = 1;
+function addPrimitive(type) {
+  saveHistory();
+  let geo;
+  switch (type) {
+    case 'cube': geo = new THREE.BoxGeometry(1.2, 1.2, 1.2); break;
+    case 'sphere': geo = new THREE.SphereGeometry(0.8, 24, 18); break;
+    case 'torusKnot': geo = new THREE.TorusKnotGeometry(0.65, 0.2, 64, 12); break;
+    case 'cylinder': geo = new THREE.CylinderGeometry(0.65, 0.65, 1.4, 24); break;
+    case 'cone': geo = new THREE.ConeGeometry(0.75, 1.4, 24); break;
+    case 'octahedron': geo = new THREE.OctahedronGeometry(0.85, 0); break;
+    default: geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+  }
+  const mesh = new THREE.Mesh(geo, makeMat(0x7aa274, 0.45, 0.25, 1.0));
+  mesh.position.set(0, 7.5, 0);
+  const item = registerItem(mesh, `${type}_${primCounter++}`, 'mesh');
+  selectItem(item);
+  refreshUI();
+}
+
+// ライト追加
+let lightCounter = 1;
+function addLight() {
+  saveHistory();
+  const group = new THREE.Group();
+  const pointLight = new THREE.PointLight(0xfff1cc, 15, 25);
+  pointLight.castShadow = true;
+  group.add(pointLight);
+  group.userData.lightRef = pointLight;
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe082 })
+  );
+  group.add(bulb);
+  group.position.set(4, 11, 4);
+
+  const item = registerItem(group, `PointLight_${lightCounter++}`, 'light');
+  selectItem(item);
+  refreshUI();
+}
+
+// カメラ追加
+let camCounter = 1;
+function addCamera() {
+  saveHistory();
+  const group = new THREE.Group();
+  const camObj = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 250);
+  group.add(camObj);
+  group.userData.cameraRef = camObj;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.55), makeMat(0x3b82f6, 0.35, 0.6, 1.0));
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.3, 16), makeMat(0x111827, 0.15, 0.8, 1.0));
+  lens.rotation.x = Math.PI / 2;
+  lens.position.set(0, 0, -0.4);
+  group.add(body, lens);
+
+  group.position.set(-10, 8, 10);
+  group.lookAt(0, 5, 0);
+
+  const item = registerItem(group, `Camera_${camCounter++}`, 'camera');
+  selectItem(item);
+  refreshUI();
+}
+
+function switchCameraTo(item) {
+  if (item && item.userData.kind === 'camera' && item.userData.cameraRef) {
+    const camRef = item.userData.cameraRef;
+    camRef.position.copy(item.position);
+    camRef.quaternion.copy(item.quaternion);
+    activeCamera = camRef;
+  } else {
+    activeCamera = mainCamera;
+  }
+  controls.object = activeCamera;
+  controls.update();
+  updateHudBadge();
+}
+
+// ミラー機能（X軸反転複製・左右対称マージ）
+function mirrorDuplicateX() {
+  if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
+  saveHistory();
+  const clone = selectedItem.clone(true);
+  clone.traverse((child) => {
+    if (child.isMesh) {
+      child.geometry = child.geometry.clone();
+      child.material = child.material.clone();
+      child.userData.ownerItem = clone;
+    }
+  });
+  clone.position.x = -selectedItem.position.x;
+  clone.scale.x = -selectedItem.scale.x;
+  clone.rotation.y = -selectedItem.rotation.y;
+  clone.rotation.z = -selectedItem.rotation.z;
+  const mirrored = registerItem(clone, `${selectedItem.userData.partName}_MirrorX`, 'mesh', selectedItem.userData.shadingMode || 'solid');
+  selectItem(mirrored);
+  refreshUI();
+}
+
+function mirrorApplySymmetryX() {
+  if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
+  saveHistory();
+  // 選択パーツの左右反転コピーを同一グループ内に配置して左右対称化
+  const mirrorHalf = selectedItem.clone(true);
+  mirrorHalf.traverse((child) => {
+    if (child.isMesh) {
+      child.geometry = child.geometry.clone();
+      child.material = child.material.clone();
+      child.userData.ownerItem = selectedItem;
+    }
+  });
+  mirrorHalf.position.set(-selectedItem.position.x * 2, 0, 0);
+  mirrorHalf.scale.x = -1;
+  mirrorHalf.rotation.y = -selectedItem.rotation.y * 2;
+  mirrorHalf.rotation.z = -selectedItem.rotation.z * 2;
+  selectedItem.add(mirrorHalf);
+  refreshUI();
+}
+
+// 辺の分割（好きな数値入力で分割）
+function subdivideSelectedEdges() {
+  if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
+  const splits = Math.max(2, Math.min(12, parseInt(document.getElementById('split-count').value, 10) || 2));
+  saveHistory();
+
+  selectedItem.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    const oldGeo = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+    const posAttr = oldGeo.getAttribute('position');
+    if (!posAttr) return;
+
+    const newPositions = [];
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+
+    // 各三角形を splits x splits のサブ三角形に分割（頂点数を増やして細かく頂点編集できるようにする）
+    for (let i = 0; i < posAttr.count; i += 3) {
+      a.fromBufferAttribute(posAttr, i);
+      b.fromBufferAttribute(posAttr, i + 1);
+      c.fromBufferAttribute(posAttr, i + 2);
+
+      for (let u = 0; u < splits; u++) {
+        for (let v = 0; v < splits - u; v++) {
+          const u0 = u / splits;
+          const v0 = v / splits;
+          const u1 = (u + 1) / splits;
+          const v1 = v / splits;
+          const u2 = u / splits;
+          const v2 = (v + 1) / splits;
+
+          const p0 = new THREE.Vector3().addScaledVector(a, 1 - u0 - v0).addScaledVector(b, u0).addScaledVector(c, v0);
+          const p1 = new THREE.Vector3().addScaledVector(a, 1 - u1 - v1).addScaledVector(b, u1).addScaledVector(c, v1);
+          const p2 = new THREE.Vector3().addScaledVector(a, 1 - u2 - v2).addScaledVector(b, u2).addScaledVector(c, v2);
+          newPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+
+          if (u + v + 1 < splits - u ? false : (u + v + 1 < splits)) {
+            const u3 = (u + 1) / splits;
+            const v3 = (v + 1) / splits;
+            const p3 = new THREE.Vector3().addScaledVector(a, 1 - u3 - v3).addScaledVector(b, u3).addScaledVector(c, v3);
+            newPositions.push(p1.x, p1.y, p1.z, p3.x, p3.y, p3.z, p2.x, p2.y, p2.z);
+          }
+        }
+      }
+    }
+
+    const nextGeo = new THREE.BufferGeometry();
+    nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+    nextGeo.computeVertexNormals();
+    child.geometry.dispose();
+    child.geometry = nextGeo;
+  });
+
+  if (vertexEditMode) {
+    rebuildVertexOverlays();
+  }
+  refreshUI();
+}
+
+// 頂点編集モード＆頂点法線表示
+function clearVertexOverlays() {
+  if (vertexPointsMesh) {
+    scene.remove(vertexPointsMesh);
+    vertexPointsMesh.geometry.dispose();
+    vertexPointsMesh.material.dispose();
+    vertexPointsMesh = null;
+  }
+  if (vertexNormalsLines) {
+    scene.remove(vertexNormalsLines);
+    vertexNormalsLines.geometry.dispose();
+    vertexNormalsLines.material.dispose();
+    vertexNormalsLines = null;
+  }
+  selectedVertexIndex = null;
+  document.getElementById('vertex-index-label').textContent = '#none';
+}
+
+function getFirstEditableMesh(item) {
+  if (!item || item.userData.kind !== 'mesh') return null;
+  if (item.isMesh) return item;
+  let found = null;
+  item.traverse((c) => {
+    if (!found && c.isMesh) found = c;
+  });
+  return found;
+}
+
+function rebuildVertexOverlays() {
+  clearVertexOverlays();
+  if (!vertexEditMode || !selectedItem || selectedItem.userData.kind !== 'mesh') return;
+
+  const targetMesh = getFirstEditableMesh(selectedItem);
+  if (!targetMesh || !targetMesh.geometry) return;
+
+  targetMesh.updateWorldMatrix(true, true);
+  const geo = targetMesh.geometry;
+  geo.computeVertexNormals();
+  const pos = geo.getAttribute('position');
+  const norm = geo.getAttribute('normal');
+  if (!pos || !norm) return;
+
+  const ptPositions = [];
+  const normalLinePositions = [];
+  const vPos = new THREE.Vector3();
+  const vNorm = new THREE.Vector3();
+  const vTip = new THREE.Vector3();
+  const normalScale = 0.45;
+
+  for (let i = 0; i < pos.count; i++) {
+    vPos.fromBufferAttribute(pos, i).applyMatrix4(targetMesh.matrixWorld);
+    ptPositions.push(vPos.x, vPos.y, vPos.z);
+
+    vNorm.fromBufferAttribute(norm, i).transformDirection(targetMesh.matrixWorld).normalize();
+    vTip.copy(vPos).addScaledVector(vNorm, normalScale);
+    normalLinePositions.push(vPos.x, vPos.y, vPos.z, vTip.x, vTip.y, vTip.z);
+  }
+
+  const ptsGeo = new THREE.BufferGeometry();
+  ptsGeo.setAttribute('position', new THREE.Float32BufferAttribute(ptPositions, 3));
+  const ptsMat = new THREE.PointsMaterial({
+    color: 0xffd43b,
+    size: 0.16,
+    sizeAttenuation: true
+  });
+  vertexPointsMesh = new THREE.Points(ptsGeo, ptsMat);
+  scene.add(vertexPointsMesh);
+
+  const normGeo = new THREE.BufferGeometry();
+  normGeo.setAttribute('position', new THREE.Float32BufferAttribute(normalLinePositions, 3));
+  const normMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+  vertexNormalsLines = new THREE.LineSegments(normGeo, normMat);
+  scene.add(vertexNormalsLines);
+}
+
+function setVertexEditMode(enabled) {
+  vertexEditMode = enabled && !!selectedItem && selectedItem.userData.kind === 'mesh';
+  document.getElementById('btn-vertex-mode').classList.toggle('active', vertexEditMode);
+  document.getElementById('vertex-panel').style.display = vertexEditMode ? 'block' : 'none';
+  if (vertexEditMode) {
+    rebuildVertexOverlays();
+  } else {
+    clearVertexOverlays();
+  }
+  updateHudBadge();
+}
+
+function syncVertexInputsFromSelected() {
+  if (!vertexEditMode || selectedVertexIndex === null || !selectedItem) return;
+  const targetMesh = getFirstEditableMesh(selectedItem);
+  if (!targetMesh) return;
+  const pos = targetMesh.geometry.getAttribute('position');
+  if (!pos || selectedVertexIndex >= pos.count) return;
+  document.getElementById('vtx-x').value = pos.getX(selectedVertexIndex).toFixed(3);
+  document.getElementById('vtx-y').value = pos.getY(selectedVertexIndex).toFixed(3);
+  document.getElementById('vtx-z').value = pos.getZ(selectedVertexIndex).toFixed(3);
+  document.getElementById('vertex-index-label').textContent = `#${selectedVertexIndex}`;
+}
+
+function applyVertexInputsToSelected() {
+  if (!vertexEditMode || selectedVertexIndex === null || !selectedItem) return;
+  const targetMesh = getFirstEditableMesh(selectedItem);
+  if (!targetMesh) return;
+  const pos = targetMesh.geometry.getAttribute('position');
+  if (!pos || selectedVertexIndex >= pos.count) return;
+  saveHistory();
+  const x = parseFloat(document.getElementById('vtx-x').value) || 0;
+  const y = parseFloat(document.getElementById('vtx-y').value) || 0;
+  const z = parseFloat(document.getElementById('vtx-z').value) || 0;
+  pos.setXYZ(selectedVertexIndex, x, y, z);
+  pos.needsUpdate = true;
+  targetMesh.geometry.computeVertexNormals();
+  rebuildVertexOverlays();
+  refreshUI();
+}
+
+['vtx-x', 'vtx-y', 'vtx-z'].forEach((id) => {
+  document.getElementById(id).addEventListener('change', applyVertexInputsToSelected);
+});
+
+// 履歴・Undo・クリア
 function saveHistory() {
-  const snapshot = editableParts.map((part) => {
-    const firstMesh = part.isMesh ? part : part.children.find((c) => c.isMesh);
+  const snapshot = editableItems.map((item) => {
+    const firstMesh = getFirstEditableMesh(item);
     const mat = firstMesh ? firstMesh.material : null;
+    const posArr = firstMesh && firstMesh.geometry && firstMesh.geometry.getAttribute('position')
+      ? Array.from(firstMesh.geometry.getAttribute('position').array)
+      : null;
     return {
-      uuid: part.uuid,
-      name: part.userData.partName,
-      visible: part.visible,
-      position: part.position.toArray(),
-      rotation: [part.rotation.x, part.rotation.y, part.rotation.z],
-      scale: part.scale.toArray(),
+      uuid: item.uuid,
+      name: item.userData.partName,
+      kind: item.userData.kind,
+      visible: item.visible,
+      position: item.position.toArray(),
+      rotation: [item.rotation.x, item.rotation.y, item.rotation.z],
+      scale: item.scale.toArray(),
       color: mat && mat.color ? '#' + mat.color.getHexString() : '#556448',
       roughness: mat && typeof mat.roughness === 'number' ? mat.roughness : 0.5,
       metalness: mat && typeof mat.metalness === 'number' ? mat.metalness : 0.2,
-      shadingMode: part.userData.shadingMode || 'solid',
-      isPrimitive: !!part.userData.isPrimitive,
-      primitiveType: part.userData.primitiveType || null
+      opacity: mat && typeof mat.opacity === 'number' ? mat.opacity : 1.0,
+      shadingMode: item.userData.shadingMode || 'solid',
+      positionsArray: posArr
     };
   });
   historyStack.push(snapshot);
-  if (historyStack.length > MAX_HISTORY) {
-    historyStack.shift();
-  }
+  if (historyStack.length > MAX_HISTORY) historyStack.shift();
 }
 
-function applyMaterialPropsToPart(part, { color, roughness, metalness, shadingMode }) {
-  part.userData.shadingMode = shadingMode;
-  part.traverse((child) => {
+function applyMaterialProps(item, { color, roughness, metalness, opacity, shadingMode }) {
+  item.userData.shadingMode = shadingMode;
+  const isGlass = opacity < 0.999;
+  item.traverse((child) => {
     if (child.isMesh && child.material) {
       const mat = child.material;
       if (color && mat.color) mat.color.set(color);
       if (typeof roughness === 'number') mat.roughness = roughness;
       if (typeof metalness === 'number') mat.metalness = metalness;
+      if (typeof opacity === 'number') {
+        mat.opacity = opacity;
+        mat.transparent = isGlass;
+        if ('transmission' in mat) mat.transmission = isGlass ? 0.65 : 0.0;
+        if ('thickness' in mat) mat.thickness = isGlass ? 0.6 : 0.0;
+        mat.side = isGlass ? THREE.DoubleSide : THREE.FrontSide;
+      }
       mat.wireframe = shadingMode === 'wireframe';
       mat.flatShading = shadingMode === 'flat';
       mat.needsUpdate = true;
@@ -928,141 +1304,131 @@ function undo() {
   if (historyStack.length === 0) return;
   const prev = historyStack.pop();
 
-  // プリミティブが追加された後にUndoした場合は削除
-  for (let i = editableParts.length - 1; i >= 0; i--) {
-    const p = editableParts[i];
-    if (!prev.some((item) => item.uuid === p.uuid)) {
-      bikeGroup.remove(p);
-      editableParts.splice(i, 1);
-      if (selectedPart === p) selectedPart = null;
+  for (let i = editableItems.length - 1; i >= 0; i--) {
+    const it = editableItems[i];
+    if (!prev.some((p) => p.uuid === it.uuid)) {
+      if (it.parent) it.parent.remove(it);
+      editableItems.splice(i, 1);
+      if (selectedItem === it) selectedItem = null;
     }
   }
 
-  prev.forEach((item) => {
-    const part = editableParts.find((p) => p.uuid === item.uuid);
-    if (part) {
-      part.userData.partName = item.name;
-      part.visible = item.visible;
-      part.position.fromArray(item.position);
-      part.rotation.set(item.rotation[0], item.rotation[1], item.rotation[2]);
-      part.scale.fromArray(item.scale);
-      applyMaterialPropsToPart(part, {
-        color: item.color,
-        roughness: item.roughness,
-        metalness: item.metalness,
-        shadingMode: item.shadingMode
+  prev.forEach((p) => {
+    const item = editableItems.find((it) => it.uuid === p.uuid);
+    if (item) {
+      item.userData.partName = p.name;
+      item.visible = p.visible;
+      item.position.fromArray(p.position);
+      item.rotation.set(p.rotation[0], p.rotation[1], p.rotation[2]);
+      item.scale.fromArray(p.scale);
+      applyMaterialProps(item, {
+        color: p.color,
+        roughness: p.roughness,
+        metalness: p.metalness,
+        opacity: p.opacity,
+        shadingMode: p.shadingMode
       });
+      const fm = getFirstEditableMesh(item);
+      if (fm && p.positionsArray && fm.geometry.getAttribute('position').array.length === p.positionsArray.length) {
+        fm.geometry.getAttribute('position').array.set(p.positionsArray);
+        fm.geometry.getAttribute('position').needsUpdate = true;
+        fm.geometry.computeVertexNormals();
+      }
     }
   });
 
-  refreshUI();
-}
-
-// プリミティブ追加
-let primCounter = 1;
-function addPrimitive(type) {
-  saveHistory();
-  let geo;
-  switch (type) {
-    case 'cube':
-      geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
-      break;
-    case 'sphere':
-      geo = new THREE.SphereGeometry(0.8, 24, 18);
-      break;
-    case 'torusKnot':
-      geo = new THREE.TorusKnotGeometry(0.65, 0.2, 72, 12);
-      break;
-    case 'cylinder':
-      geo = new THREE.CylinderGeometry(0.65, 0.65, 1.4, 24);
-      break;
-    case 'cone':
-      geo = new THREE.ConeGeometry(0.75, 1.4, 24);
-      break;
-    case 'octahedron':
-      geo = new THREE.OctahedronGeometry(0.85, 0);
-      break;
-    default:
-      geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
-  }
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x7aa274,
-    roughness: 0.45,
-    metalness: 0.25
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(0, 7.5, 0);
-  mesh.userData.isPrimitive = true;
-  mesh.userData.primitiveType = type;
-  const part = registerPart(mesh, `${type}_${primCounter++}`);
-  selectPart(part);
+  if (vertexEditMode) rebuildVertexOverlays();
   refreshUI();
 }
 
 function clearScene() {
   saveHistory();
-  // プリミティブを全削除し、バイクパーツは非表示にするか削除
-  for (let i = editableParts.length - 1; i >= 0; i--) {
-    const p = editableParts[i];
-    bikeGroup.remove(p);
+  for (let i = editableItems.length - 1; i >= 0; i--) {
+    const it = editableItems[i];
+    if (it.parent) it.parent.remove(it);
   }
-  editableParts.length = 0;
-  selectedPart = null;
+  editableItems.length = 0;
+  selectedItem = null;
+  setVertexEditMode(false);
+  switchCameraTo(null);
   refreshUI();
 }
 
-function duplicatePart(part) {
+function duplicateItem(item) {
   saveHistory();
-  const clone = part.clone(true);
-  clone.traverse((child) => {
-    if (child.isMesh) {
-      child.material = child.material.clone();
-      child.userData.ownerGroup = clone;
-    }
-  });
-  clone.position.x += 0.9;
-  const partName = `${part.userData.partName}_copy`;
-  registerPart(clone, partName, part.userData.shadingMode || 'solid');
-  selectPart(clone);
+  const clone = item.clone(true);
+  if (item.userData.kind === 'light') {
+    const pl = new THREE.PointLight(item.userData.lightRef.color.getHex(), item.userData.lightRef.intensity, 25);
+    clone.add(pl);
+    clone.userData.lightRef = pl;
+  } else if (item.userData.kind === 'camera') {
+    const cc = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 250);
+    clone.add(cc);
+    clone.userData.cameraRef = cc;
+  } else {
+    clone.traverse((child) => {
+      if (child.isMesh) {
+        child.geometry = child.geometry.clone();
+        child.material = child.material.clone();
+        child.userData.ownerItem = clone;
+      }
+    });
+  }
+  clone.position.x += 0.8;
+  const dup = registerItem(clone, `${item.userData.partName}_copy`, item.userData.kind, item.userData.shadingMode || 'solid');
+  selectItem(dup);
   refreshUI();
 }
 
-function deletePart(part) {
+function deleteItem(item) {
   saveHistory();
-  const idx = editableParts.indexOf(part);
-  if (idx !== -1) {
-    editableParts.splice(idx, 1);
+  const idx = editableItems.indexOf(item);
+  if (idx !== -1) editableItems.splice(idx, 1);
+  if (item.parent) item.parent.remove(item);
+  if (selectedItem === item) {
+    selectedItem = null;
+    setVertexEditMode(false);
   }
-  bikeGroup.remove(part);
-  if (selectedPart === part) {
-    selectedPart = null;
+  if (activeCamera !== mainCamera && item.userData.cameraRef === activeCamera) {
+    switchCameraTo(null);
   }
   refreshUI();
 }
 
-function selectPart(part) {
-  selectedPart = part || null;
+function selectItem(item) {
+  selectedItem = item || null;
+  if (vertexEditMode && (!selectedItem || selectedItem.userData.kind !== 'mesh')) {
+    setVertexEditMode(false);
+  } else if (vertexEditMode) {
+    rebuildVertexOverlays();
+  }
   refreshUI();
 }
 
-// 頂点・三角形数計算
+function updateHudBadge() {
+  const hud = document.getElementById('hud-badge');
+  const camName = activeCamera === mainCamera ? 'MainCamera' : 'CustomCamera';
+  if (vertexEditMode && selectedItem) {
+    hud.innerHTML = `モード: <strong>頂点編集（法線表示ON）</strong>｜対象: <strong>${selectedItem.userData.partName}</strong>｜カメラ: ${camName}`;
+  } else {
+    hud.innerHTML = `モード: <strong>直接タッチ選択</strong>｜カメラ: <strong>${camName}</strong>`;
+  }
+}
+
 function computeStats() {
   let vertices = 0;
   let triangles = 0;
-  const targetRoots = selectedPart ? [selectedPart] : editableParts;
-  targetRoots.forEach((root) => {
+  const targets = selectedItem && selectedItem.userData.kind === 'mesh'
+    ? [selectedItem]
+    : editableItems.filter((i) => i.userData.kind === 'mesh');
+  targets.forEach((root) => {
     if (!root.visible) return;
     root.traverse((child) => {
       if (child.isMesh && child.visible && child.geometry) {
-        const geom = child.geometry;
-        const posAttr = geom.getAttribute('position');
-        if (posAttr) {
-          vertices += posAttr.count;
-          if (geom.index) {
-            triangles += Math.floor(geom.index.count / 3);
-          } else {
-            triangles += Math.floor(posAttr.count / 3);
-          }
+        const pos = child.geometry.getAttribute('position');
+        if (pos) {
+          vertices += pos.count;
+          triangles += child.geometry.index ? Math.floor(child.geometry.index.count / 3) : Math.floor(pos.count / 3);
         }
       }
     });
@@ -1070,7 +1436,6 @@ function computeStats() {
   return { vertices, triangles };
 }
 
-// OBJ / JSON エクスポート
 function downloadFile(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -1082,82 +1447,73 @@ function downloadFile(filename, content, mimeType) {
 }
 
 function exportOBJ() {
-  let objLines = ['# Afoli 3D Bike Studio OBJ Export', ''];
-  let vertexOffset = 1;
-
-  editableParts.forEach((root) => {
-    if (!root.visible) return;
+  let lines = ['# Afoli 3D Bike Studio OBJ Export', ''];
+  let offset = 1;
+  editableItems.forEach((root) => {
+    if (!root.visible || root.userData.kind !== 'mesh') return;
     root.updateWorldMatrix(true, true);
-    objLines.push(`o ${root.userData.partName || 'Part'}`);
-
+    lines.push(`o ${root.userData.partName || 'Mesh'}`);
     root.traverse((child) => {
       if (child.isMesh && child.visible && child.geometry) {
-        const geo = child.geometry;
-        const pos = geo.getAttribute('position');
+        const pos = child.geometry.getAttribute('position');
         if (!pos) return;
-
-        const vTemp = new THREE.Vector3();
+        const v = new THREE.Vector3();
         for (let i = 0; i < pos.count; i++) {
-          vTemp.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
-          objLines.push(`v ${vTemp.x.toFixed(5)} ${vTemp.y.toFixed(5)} ${vTemp.z.toFixed(5)}`);
+          v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+          lines.push(`v ${v.x.toFixed(5)} ${v.y.toFixed(5)} ${v.z.toFixed(5)}`);
         }
-
-        const index = geo.index;
-        if (index) {
-          for (let i = 0; i < index.count; i += 3) {
-            const a = index.getX(i) + vertexOffset;
-            const b = index.getX(i + 1) + vertexOffset;
-            const c = index.getX(i + 2) + vertexOffset;
-            objLines.push(`f ${a} ${b} ${c}`);
+        const idx = child.geometry.index;
+        if (idx) {
+          for (let i = 0; i < idx.count; i += 3) {
+            lines.push(`f ${idx.getX(i) + offset} ${idx.getX(i + 1) + offset} ${idx.getX(i + 2) + offset}`);
           }
         } else {
           for (let i = 0; i < pos.count; i += 3) {
-            const a = i + vertexOffset;
-            const b = i + 1 + vertexOffset;
-            const c = i + 2 + vertexOffset;
-            objLines.push(`f ${a} ${b} ${c}`);
+            lines.push(`f ${i + offset} ${i + 1 + offset} ${i + 2 + offset}`);
           }
         }
-        vertexOffset += pos.count;
+        offset += pos.count;
       }
     });
-    objLines.push('');
   });
-
-  downloadFile('afoli_bike_1_10.obj', objLines.join('\n'), 'text/plain;charset=utf-8');
+  downloadFile('afoli_bike_edited.obj', lines.join('\n'), 'text/plain;charset=utf-8');
 }
 
 function exportJSON() {
-  const data = {
-    studio: 'Afoli 3D Bike Studio (#/model3d)',
-    scaleReference: '1/10 (1 unit = 100mm; approx 2160mm x 1200mm x 860mm)',
-    parts: editableParts.map((part) => {
-      const firstMesh = part.isMesh ? part : part.children.find((c) => c.isMesh);
-      const mat = firstMesh ? firstMesh.material : null;
+  const payload = {
+    studio: 'Afoli 3D Bike Studio',
+    items: editableItems.map((item) => {
+      const fm = getFirstEditableMesh(item);
+      const mat = fm ? fm.material : null;
       return {
-        name: part.userData.partName,
-        visible: part.visible,
-        position: part.position.toArray(),
+        name: item.userData.partName,
+        kind: item.userData.kind,
+        visible: item.visible,
+        position: item.position.toArray(),
         rotationDeg: [
-          THREE.MathUtils.radToDeg(part.rotation.x),
-          THREE.MathUtils.radToDeg(part.rotation.y),
-          THREE.MathUtils.radToDeg(part.rotation.z)
+          THREE.MathUtils.radToDeg(item.rotation.x),
+          THREE.MathUtils.radToDeg(item.rotation.y),
+          THREE.MathUtils.radToDeg(item.rotation.z)
         ],
-        scale: part.scale.toArray(),
+        scale: item.scale.toArray(),
         color: mat && mat.color ? '#' + mat.color.getHexString() : '#556448',
         roughness: mat ? mat.roughness : 0.5,
         metalness: mat ? mat.metalness : 0.2,
-        shadingMode: part.userData.shadingMode || 'solid'
+        opacity: mat ? mat.opacity : 1.0,
+        shadingMode: item.userData.shadingMode || 'solid'
       };
     })
   };
-  downloadFile('afoli_bike_scene.json', JSON.stringify(data, null, 2), 'application/json');
+  downloadFile('afoli_bike_scene.json', JSON.stringify(payload, null, 2), 'application/json');
 }
 
-// UI更新
+// UI要素参照
 const outlinerEl = document.getElementById('outliner-list');
 const noSelEl = document.getElementById('no-selection');
 const selPropsEl = document.getElementById('selection-props');
+const meshMatSection = document.getElementById('mesh-mat-section');
+const lightPropSection = document.getElementById('light-prop-section');
+const cameraPropSection = document.getElementById('camera-prop-section');
 const statusSelEl = document.getElementById('status-selection');
 const statusCountsEl = document.getElementById('status-counts');
 
@@ -1172,47 +1528,51 @@ const rotZ = document.getElementById('rot-z');
 const sclX = document.getElementById('scl-x');
 const sclY = document.getElementById('scl-y');
 const sclZ = document.getElementById('scl-z');
+const propPreset = document.getElementById('prop-preset');
 const propColor = document.getElementById('prop-color');
 const propRoughness = document.getElementById('prop-roughness');
 const propMetalness = document.getElementById('prop-metalness');
+const propOpacity = document.getElementById('prop-opacity');
 const propShading = document.getElementById('prop-shading');
+const lightColor = document.getElementById('light-color');
+const lightIntensity = document.getElementById('light-intensity');
 
 function refreshUI() {
-  // アウトライナー
   outlinerEl.innerHTML = '';
-  editableParts.forEach((part) => {
+  editableItems.forEach((item) => {
     const row = document.createElement('div');
-    row.className = 'outliner-item' + (selectedPart === part ? ' selected' : '');
-    row.onclick = () => selectPart(part);
+    row.className = 'outliner-item' + (selectedItem === item ? ' selected' : '');
+    row.onclick = () => selectItem(item);
 
+    const icon = item.userData.kind === 'light' ? '💡' : item.userData.kind === 'camera' ? '🎥' : '⬢';
     const nameSpan = document.createElement('span');
     nameSpan.className = 'outliner-name';
-    nameSpan.textContent = (part.visible ? '● ' : '○ ') + part.userData.partName;
+    nameSpan.textContent = `${item.visible ? '●' : '○'} ${icon} ${item.userData.partName}`;
 
     const actions = document.createElement('div');
     actions.className = 'outliner-actions';
 
     const visBtn = document.createElement('button');
-    visBtn.textContent = part.visible ? '隠す' : '表示';
+    visBtn.textContent = item.visible ? '隠' : '表';
     visBtn.onclick = (e) => {
       e.stopPropagation();
       saveHistory();
-      part.visible = !part.visible;
+      item.visible = !item.visible;
       refreshUI();
     };
 
     const dupBtn = document.createElement('button');
-    dupBtn.textContent = '複製';
+    dupBtn.textContent = '複';
     dupBtn.onclick = (e) => {
       e.stopPropagation();
-      duplicatePart(part);
+      duplicateItem(item);
     };
 
     const delBtn = document.createElement('button');
-    delBtn.textContent = '削除';
+    delBtn.textContent = '削';
     delBtn.onclick = (e) => {
       e.stopPropagation();
-      deletePart(part);
+      deleteItem(item);
     };
 
     actions.append(visBtn, dupBtn, delBtn);
@@ -1220,122 +1580,199 @@ function refreshUI() {
     outlinerEl.appendChild(row);
   });
 
-  // インスペクター
-  if (!selectedPart) {
+  if (!selectedItem) {
+    selectionBoxHelper.visible = false;
     noSelEl.style.display = 'block';
     selPropsEl.style.display = 'none';
-    statusSelEl.textContent = '選択: なし（全体表示中）';
+    statusSelEl.textContent = '選択: なし';
   } else {
+    selectionBoxHelper.setFromObject(selectedItem);
+    selectionBoxHelper.visible = selectedItem.visible;
+
     noSelEl.style.display = 'none';
     selPropsEl.style.display = 'block';
-    statusSelEl.textContent = `選択: ${selectedPart.userData.partName}`;
+    statusSelEl.textContent = `選択: ${selectedItem.userData.partName}`;
 
-    propName.value = selectedPart.userData.partName;
-    propVisible.checked = selectedPart.visible;
+    propName.value = selectedItem.userData.partName;
+    propVisible.checked = selectedItem.visible;
 
-    posX.value = selectedPart.position.x.toFixed(2);
-    posY.value = selectedPart.position.y.toFixed(2);
-    posZ.value = selectedPart.position.z.toFixed(2);
+    posX.value = selectedItem.position.x.toFixed(2);
+    posY.value = selectedItem.position.y.toFixed(2);
+    posZ.value = selectedItem.position.z.toFixed(2);
 
-    rotX.value = Math.round(THREE.MathUtils.radToDeg(selectedPart.rotation.x));
-    rotY.value = Math.round(THREE.MathUtils.radToDeg(selectedPart.rotation.y));
-    rotZ.value = Math.round(THREE.MathUtils.radToDeg(selectedPart.rotation.z));
+    rotX.value = Math.round(THREE.MathUtils.radToDeg(selectedItem.rotation.x));
+    rotY.value = Math.round(THREE.MathUtils.radToDeg(selectedItem.rotation.y));
+    rotZ.value = Math.round(THREE.MathUtils.radToDeg(selectedItem.rotation.z));
 
-    sclX.value = selectedPart.scale.x.toFixed(2);
-    sclY.value = selectedPart.scale.y.toFixed(2);
-    sclZ.value = selectedPart.scale.z.toFixed(2);
+    sclX.value = selectedItem.scale.x.toFixed(2);
+    sclY.value = selectedItem.scale.y.toFixed(2);
+    sclZ.value = selectedItem.scale.z.toFixed(2);
 
-    const firstMesh = selectedPart.isMesh ? selectedPart : selectedPart.children.find((c) => c.isMesh);
-    const mat = firstMesh ? firstMesh.material : null;
-    if (mat && mat.color) {
-      propColor.value = '#' + mat.color.getHexString();
-      propRoughness.value = mat.roughness ?? 0.5;
-      propMetalness.value = mat.metalness ?? 0.2;
+    const kind = selectedItem.userData.kind;
+    meshMatSection.style.display = kind === 'mesh' ? 'block' : 'none';
+    lightPropSection.style.display = kind === 'light' ? 'block' : 'none';
+    cameraPropSection.style.display = kind === 'camera' ? 'block' : 'none';
+
+    if (kind === 'mesh') {
+      const fm = getFirstEditableMesh(selectedItem);
+      const mat = fm ? fm.material : null;
+      if (mat && mat.color) {
+        propColor.value = '#' + mat.color.getHexString();
+        propRoughness.value = mat.roughness ?? 0.5;
+        propMetalness.value = mat.metalness ?? 0.2;
+        propOpacity.value = mat.opacity ?? 1.0;
+      }
+      propShading.value = selectedItem.userData.shadingMode || 'solid';
+    } else if (kind === 'light' && selectedItem.userData.lightRef) {
+      const l = selectedItem.userData.lightRef;
+      lightColor.value = '#' + l.color.getHexString();
+      lightIntensity.value = l.intensity;
     }
-    propShading.value = selectedPart.userData.shadingMode || 'solid';
   }
 
-  // ステータスバーの頂点・三角形数
+  updateHudBadge();
   const stats = computeStats();
   statusCountsEl.textContent = `Vertices: ${stats.vertices.toLocaleString()} | Triangles: ${stats.triangles.toLocaleString()}`;
 }
 
-// プロパティ変更イベント
-propName.addEventListener('change', () => {
-  if (!selectedPart) return;
+// プリセット適用（鏡面・ガラス・マット・オリーブ）
+propPreset.addEventListener('change', () => {
+  if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
   saveHistory();
-  selectedPart.userData.partName = propName.value.trim() || 'Unnamed_Part';
+  const val = propPreset.value;
+  if (val === 'mirror') {
+    propColor.value = '#e5e7eb';
+    propRoughness.value = '0.04';
+    propMetalness.value = '1.0';
+    propOpacity.value = '1.0';
+  } else if (val === 'glass') {
+    propColor.value = '#d8f3ff';
+    propRoughness.value = '0.06';
+    propMetalness.value = '0.05';
+    propOpacity.value = '0.32';
+  } else if (val === 'matte') {
+    propRoughness.value = '0.9';
+    propMetalness.value = '0.05';
+    propOpacity.value = '1.0';
+  } else if (val === 'olive') {
+    propColor.value = '#556448';
+    propRoughness.value = '0.52';
+    propMetalness.value = '0.18';
+    propOpacity.value = '1.0';
+  }
+  applyMaterialProps(selectedItem, {
+    color: propColor.value,
+    roughness: parseFloat(propRoughness.value),
+    metalness: parseFloat(propMetalness.value),
+    opacity: parseFloat(propOpacity.value),
+    shadingMode: propShading.value
+  });
   refreshUI();
 });
 
-propVisible.addEventListener('change', () => {
-  if (!selectedPart) return;
-  saveHistory();
-  selectedPart.visible = propVisible.checked;
-  refreshUI();
-});
-
-function bindTransformInputs() {
-  const onPosChange = () => {
-    if (!selectedPart) return;
+function bindMeshAndTransformEvents() {
+  propName.addEventListener('change', () => {
+    if (!selectedItem) return;
     saveHistory();
-    selectedPart.position.set(parseFloat(posX.value) || 0, parseFloat(posY.value) || 0, parseFloat(posZ.value) || 0);
+    selectedItem.userData.partName = propName.value.trim() || 'Item';
+    refreshUI();
+  });
+  propVisible.addEventListener('change', () => {
+    if (!selectedItem) return;
+    saveHistory();
+    selectedItem.visible = propVisible.checked;
+    refreshUI();
+  });
+
+  const applyPos = () => {
+    if (!selectedItem) return;
+    saveHistory();
+    selectedItem.position.set(parseFloat(posX.value) || 0, parseFloat(posY.value) || 0, parseFloat(posZ.value) || 0);
+    if (vertexEditMode) rebuildVertexOverlays();
     refreshUI();
   };
-  const onRotChange = () => {
-    if (!selectedPart) return;
+  const applyRot = () => {
+    if (!selectedItem) return;
     saveHistory();
-    selectedPart.rotation.set(
+    selectedItem.rotation.set(
       THREE.MathUtils.degToRad(parseFloat(rotX.value) || 0),
       THREE.MathUtils.degToRad(parseFloat(rotY.value) || 0),
       THREE.MathUtils.degToRad(parseFloat(rotZ.value) || 0)
     );
+    if (vertexEditMode) rebuildVertexOverlays();
     refreshUI();
   };
-  const onSclChange = () => {
-    if (!selectedPart) return;
+  const applyScl = () => {
+    if (!selectedItem) return;
     saveHistory();
-    selectedPart.scale.set(
+    selectedItem.scale.set(
       Math.max(0.05, parseFloat(sclX.value) || 1),
       Math.max(0.05, parseFloat(sclY.value) || 1),
       Math.max(0.05, parseFloat(sclZ.value) || 1)
     );
+    if (vertexEditMode) rebuildVertexOverlays();
     refreshUI();
   };
 
-  [posX, posY, posZ].forEach((el) => el.addEventListener('change', onPosChange));
-  [rotX, rotY, rotZ].forEach((el) => el.addEventListener('change', onRotChange));
-  [sclX, sclY, sclZ].forEach((el) => el.addEventListener('change', onSclChange));
-}
-bindTransformInputs();
+  [posX, posY, posZ].forEach((el) => el.addEventListener('change', applyPos));
+  [rotX, rotY, rotZ].forEach((el) => el.addEventListener('change', applyRot));
+  [sclX, sclY, sclZ].forEach((el) => el.addEventListener('change', applyScl));
 
-function bindMaterialInputs() {
   const applyMat = () => {
-    if (!selectedPart) return;
+    if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
     saveHistory();
-    applyMaterialPropsToPart(selectedPart, {
+    propPreset.value = 'custom';
+    applyMaterialProps(selectedItem, {
       color: propColor.value,
       roughness: parseFloat(propRoughness.value),
       metalness: parseFloat(propMetalness.value),
+      opacity: parseFloat(propOpacity.value),
       shadingMode: propShading.value
     });
     refreshUI();
   };
-  propColor.addEventListener('change', applyMat);
-  propRoughness.addEventListener('change', applyMat);
-  propMetalness.addEventListener('change', applyMat);
-  propShading.addEventListener('change', applyMat);
-}
-bindMaterialInputs();
+  [propColor, propRoughness, propMetalness, propOpacity, propShading].forEach((el) => {
+    el.addEventListener('change', applyMat);
+  });
 
-// ツールバー・ステータスバーボタン
+  const applyLight = () => {
+    if (!selectedItem || selectedItem.userData.kind !== 'light' || !selectedItem.userData.lightRef) return;
+    saveHistory();
+    selectedItem.userData.lightRef.color.set(lightColor.value);
+    selectedItem.userData.lightRef.intensity = parseFloat(lightIntensity.value) || 0;
+    refreshUI();
+  };
+  lightColor.addEventListener('change', applyLight);
+  lightIntensity.addEventListener('change', applyLight);
+
+  document.getElementById('btn-use-camera').addEventListener('click', () => {
+    if (selectedItem && selectedItem.userData.kind === 'camera') {
+      switchCameraTo(selectedItem);
+    }
+  });
+  document.getElementById('btn-use-main-camera').addEventListener('click', () => {
+    switchCameraTo(null);
+  });
+}
+bindMeshAndTransformEvents();
+
+// ヘッダー・モードボタンイベント
 document.querySelectorAll('button[data-add]').forEach((btn) => {
   btn.addEventListener('click', () => addPrimitive(btn.dataset.add));
 });
+document.getElementById('btn-add-light').addEventListener('click', addLight);
+document.getElementById('btn-add-camera').addEventListener('click', addCamera);
 document.getElementById('btn-undo').addEventListener('click', undo);
 document.getElementById('btn-clear').addEventListener('click', clearScene);
 document.getElementById('btn-export-obj').addEventListener('click', exportOBJ);
 document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+
+document.getElementById('btn-vertex-mode').addEventListener('click', () => {
+  setVertexEditMode(!vertexEditMode);
+});
+document.getElementById('btn-mirror-x').addEventListener('click', mirrorDuplicateX);
+document.getElementById('btn-mirror-apply').addEventListener('click', mirrorApplySymmetryX);
+document.getElementById('btn-subdivide').addEventListener('click', subdivideSelectedEdges);
 
 const btnGrid = document.getElementById('btn-grid');
 btnGrid.addEventListener('click', () => {
@@ -1350,7 +1787,8 @@ btnAxes.addEventListener('click', () => {
 });
 
 document.getElementById('btn-reset-cam').addEventListener('click', () => {
-  camera.position.copy(DEFAULT_CAM_POS);
+  switchCameraTo(null);
+  mainCamera.position.copy(DEFAULT_CAM_POS);
   controls.target.copy(DEFAULT_TARGET);
   controls.update();
 });
@@ -1362,33 +1800,32 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   scene.background = new THREE.Color(isLight ? 0xdce4ee : 0x101318);
 });
 
-// 初心者ガイドステップ
+// 初心者ガイド
 const guideSteps = [
   {
-    title: 'STEP 1/5: 視点操作に慣れる',
-    text: '左ドラッグで回転、右ドラッグで平行移動、ホイールで拡大縮小します。3面図（全長2160mm・全高1200mm・全幅860mm）を1/10スケール（1単位=100mm）で再現しています。'
+    title: 'STEP 1/5: 直接タッチ選択',
+    text: 'ビューポート上のメッシュやパーツを直接タップ/クリックすると即座に選択されます。選択中は緑色の枠（BoxHelper）で対象が明確に表示されます。'
   },
   {
-    title: 'STEP 2/5: パーツを選んで観察する',
-    text: 'フロントフォークの蛇腹ブーツやブロックタイヤ、リアキャリアなど、気になるところをクリックするか左リストから選択して構造を確認しましょう。'
+    title: 'STEP 2/5: 辺を分割（数値指定）',
+    text: 'パーツを選び、「分割数」に好きな数字（例: 3や4）を入れて「辺を分割」を押すと、細かな頂点を増やせます。'
   },
   {
-    title: 'STEP 3/5: 位置・回転・スケールを調整',
-    text: '右パネルの数値入力でパーツを細かく動かせます。ミリ単位の感覚をつかむには、まず大きなパーツ（タンクやフェンダー）から動かすのがおすすめです。'
+    title: 'STEP 3/5: 頂点編集と頂点法線表示',
+    text: '「頂点編集 (法線表示)」をONにすると、黄色の頂点と水色の頂点法線が表示されます。頂点をタッチ/ドラッグまたは数値入力で動かして形状を作り込めます。'
   },
   {
-    title: 'STEP 4/5: プリミティブと質感の作り込み',
-    text: '上部の「+ Cube」「+ Cylinder」などで細かい部品を追加し、カラー・粗さ・金属度・ワイヤーフレーム表示を切り替えてディテールを詰めましょう。'
+    title: 'STEP 4/5: ミラー・鏡面・ガラス',
+    text: '「ミラー複製 (X軸)」や「左右対称適用」で対称パーツを作れ、マテリアルプリセットで「鏡面」や「ガラス」にもワンクリックで変更できます。'
   },
   {
-    title: 'STEP 5/5: UndoとOBJ / JSON保存',
-    text: '失敗したら「Undo」でいつでも戻せます。完成したモデルは「Export OBJ」や「Export JSON」で書き出して活用できます。'
+    title: 'STEP 5/5: ライト・カメラの追加と書き出し',
+    text: '上部の「+ Light」「+ Camera」で照明や別視点を追加でき、完成後は「Export OBJ」や「Export JSON」で保存できます。'
   }
 ];
 let guideIdx = 0;
 const guideTitleEl = document.getElementById('guide-step-title');
 const guideTextEl = document.getElementById('guide-step-text');
-
 function renderGuide() {
   guideTitleEl.textContent = guideSteps[guideIdx].title;
   guideTextEl.textContent = guideSteps[guideIdx].text;
@@ -1402,49 +1839,115 @@ document.getElementById('btn-next-guide').addEventListener('click', () => {
   renderGuide();
 });
 
-// クリック選択（ドラッグ回転と区別）
+// レイキャスト（直接タッチ/クリック選択 ＋ 頂点ドラッグ編集）
 const raycaster = new THREE.Raycaster();
+raycaster.params.Points.threshold = 0.25;
 const pointer = new THREE.Vector2();
 let pointerDownPos = { x: 0, y: 0 };
 
-canvas.addEventListener('pointerdown', (e) => {
-  pointerDownPos = { x: e.clientX, y: e.clientY };
-});
-
-canvas.addEventListener('pointerup', (e) => {
-  const dx = e.clientX - pointerDownPos.x;
-  const dy = e.clientY - pointerDownPos.y;
-  if (Math.hypot(dx, dy) > 5) return;
-
+function setPointerFromEvent(e) {
   const rect = canvas.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+}
 
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(editableParts, true);
-  if (hits.length > 0) {
-    let hitObj = hits[0].object;
-    while (hitObj && !editableParts.includes(hitObj)) {
-      hitObj = hitObj.parent;
-    }
-    if (hitObj) {
-      selectPart(hitObj);
+canvas.addEventListener('pointerdown', (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+  setPointerFromEvent(e);
+
+  // 頂点編集モード時は頂点ヒット判定してドラッグ移動
+  if (vertexEditMode && vertexPointsMesh && selectedItem) {
+    raycaster.setFromCamera(pointer, activeCamera);
+    const ptHits = raycaster.intersectObject(vertexPointsMesh, false);
+    if (ptHits.length > 0) {
+      selectedVertexIndex = ptHits[0].index;
+      syncVertexInputsFromSelected();
+      isDraggingVertex = true;
+      controls.enabled = false;
+
+      const camDir = new THREE.Vector3();
+      activeCamera.getWorldDirection(camDir);
+      vertexDragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), ptHits[0].point);
+      saveHistory();
       return;
     }
   }
-  selectPart(null);
 });
 
-// リサイズ対応
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDraggingVertex || selectedVertexIndex === null || !selectedItem) return;
+  setPointerFromEvent(e);
+  raycaster.setFromCamera(pointer, activeCamera);
+  if (raycaster.ray.intersectPlane(vertexDragPlane, vertexDragIntersect)) {
+    const targetMesh = getFirstEditableMesh(selectedItem);
+    if (!targetMesh) return;
+    targetMesh.updateWorldMatrix(true, true);
+    const localPt = vertexDragIntersect.clone().applyMatrix4(targetMesh.matrixWorld.clone().invert());
+    const pos = targetMesh.geometry.getAttribute('position');
+    if (pos && selectedVertexIndex < pos.count) {
+      pos.setXYZ(selectedVertexIndex, localPt.x, localPt.y, localPt.z);
+      pos.needsUpdate = true;
+      targetMesh.geometry.computeVertexNormals();
+      rebuildVertexOverlays();
+      syncVertexInputsFromSelected();
+      refreshUI();
+    }
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (isDraggingVertex) {
+    isDraggingVertex = false;
+    controls.enabled = true;
+    return;
+  }
+
+  const dx = e.clientX - pointerDownPos.x;
+  const dy = e.clientY - pointerDownPos.y;
+  if (Math.hypot(dx, dy) > 6) return;
+
+  setPointerFromEvent(e);
+  raycaster.setFromCamera(pointer, activeCamera);
+
+  // 頂点編集モード中に頂点をクリックした場合
+  if (vertexEditMode && vertexPointsMesh) {
+    const ptHits = raycaster.intersectObject(vertexPointsMesh, false);
+    if (ptHits.length > 0) {
+      selectedVertexIndex = ptHits[0].index;
+      syncVertexInputsFromSelected();
+      return;
+    }
+  }
+
+  // メッシュ・ライト・カメラを直接タッチ/クリックして選択
+  const hits = raycaster.intersectObjects(editableItems, true);
+  if (hits.length > 0) {
+    let hitObj = hits[0].object;
+    while (hitObj && !editableItems.includes(hitObj)) {
+      hitObj = hitObj.parent;
+    }
+    if (hitObj) {
+      selectItem(hitObj);
+      return;
+    }
+  }
+  selectItem(null);
+});
+
 window.addEventListener('resize', () => {
   const w = wrap.clientWidth;
   const h = wrap.clientHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  mainCamera.aspect = w / h;
+  mainCamera.updateProjectionMatrix();
+  editableItems.forEach((it) => {
+    if (it.userData.cameraRef) {
+      it.userData.cameraRef.aspect = w / h;
+      it.userData.cameraRef.updateProjectionMatrix();
+    }
+  });
   renderer.setSize(w, h);
 });
 
-// 初期構築とループ
 buildInitialBike();
 renderGuide();
 refreshUI();
@@ -1452,7 +1955,10 @@ refreshUI();
 function animate() {
   requestAnimationFrame(animate);
   controls.update();
-  renderer.render(scene, camera);
+  if (selectionBoxHelper.visible) {
+    selectionBoxHelper.update();
+  }
+  renderer.render(scene, activeCamera);
 }
 animate();
 </script>
