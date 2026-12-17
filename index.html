@@ -455,6 +455,8 @@
                 <div class="dropdown-item" onclick="app.addMesh('building_block')" style="color:#e0aaff;">建築・街並みビル (Building Block)</div>
                 <div class="dropdown-item" onclick="app.addMesh('fps_cover_wall')" style="color:#e0aaff;">FPS遮蔽物・バリケード (FPS Cover)</div>
                 <div class="dropdown-item" onclick="app.addMesh('stairs_ramp')" style="color:#e0aaff;">FPSマップ階段・スロープ (Stairs)</div>
+                <div class="dropdown-sep"></div>
+                <div class="dropdown-item" onclick="app.addMesh('offroad_tire')" style="color:#ffd166;">オフロードタイヤベース (Offroad Tire)</div>
             </div>
         </div>
         <div class="menu-group">
@@ -497,6 +499,11 @@
         </div>
 
         <div id="edit-quick-ops" style="display: none; gap: 4px; align-items: center;">
+            <select id="sel-ring-axis" class="mode-select" style="padding:2px 5px; font-size:11px;" title="一括選択の基準軸">
+                <option value="z">Z断面</option>
+                <option value="x">X断面</option>
+                <option value="y">Y断面</option>
+            </select>
             <button class="shade-btn" onclick="app.selectZRing()">輪切り断面一括選択</button>
             <button class="shade-btn" onclick="app.loopCutAtSelectedVertex()" style="border-color:#3b72b8; color:#7cc2ff;">選択位置で輪切り分割</button>
             <button class="shade-btn" onclick="app.addCrossSectionRings(8)" style="border-color:#2ecc71; color:#a3f7bf;">輪切り断面+8追加</button>
@@ -584,7 +591,7 @@
                     <div class="input-row"><label>頂点 X</label><input type="number" id="inp-vtx-x" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Y</label><input type="number" id="inp-vtx-y" step="0.01" onchange="app.applyVertexCoord()"></div>
                     <div class="input-row"><label>頂点 Z</label><input type="number" id="inp-vtx-z" step="0.01" onchange="app.applyVertexCoord()"></div>
-                    <button class="action-btn primary" onclick="app.selectZRing()">同じZ位置の輪切り断面を一括選択</button>
+                    <button class="action-btn primary" onclick="app.selectZRing()">選択軸の輪切り断面を一括選択</button>
                     <button class="action-btn" onclick="app.loopCutAtSelectedVertex()">選択頂点の位置で輪切り断面を分割</button>
                     <button class="action-btn" onclick="app.clearVertexSelection()">選択をすべて解除</button>
                     <div style="font-size:11px; color:#999;">※Shift+クリックで複数選択 / Alt+クリックで断面選択</div>
@@ -624,7 +631,21 @@
                         <button class="action-btn" onclick="app.addMesh('building_block')">街並みビル建築</button>
                         <button class="action-btn" onclick="app.addMesh('fps_cover_wall')">FPS遮蔽物壁</button>
                         <button class="action-btn" onclick="app.addMesh('stairs_ramp')">FPS階段・スロープ</button>
+                        <button class="action-btn" style="grid-column: span 2; border-color:#ffd166; color:#ffd166;" onclick="app.addMesh('offroad_tire')">オフロードタイヤベース (ラグ凹凸付き)</button>
                     </div>
+                </div>
+
+                <div class="prop-section" style="border-color:#ffd166;">
+                    <div class="prop-section-title" style="color:#ffd166;">オフロードタイヤ・激しい凹凸ラグ生成</div>
+                    <div class="input-row">
+                        <label>ラグ高さ[m]</label>
+                        <input type="number" id="inp-tread-height" value="0.09" step="0.01" min="0.01">
+                    </div>
+                    <div class="input-row">
+                        <label>ブロック数</label>
+                        <input type="number" id="inp-tread-count" value="18" step="2" min="6" max="64">
+                    </div>
+                    <button class="action-btn primary" style="background:#8a6412; border-color:#ffd166;" onclick="app.applyOffroadTreadLugs()">オフロードトレッド凹凸をメッシュに付与</button>
                 </div>
 
                 <div class="prop-section" style="border-color:#1abc9c;">
@@ -719,7 +740,7 @@
                     <div class="input-row"><label>ベースカラー</label><input type="color" id="inp-mat-color" value="#b8bcc0" onchange="app.updateMaterial()"></div>
                     <div class="input-row"><label>メタリック</label><input type="range" id="inp-mat-metal" min="0" max="1" step="0.05" value="0.35" onchange="app.updateMaterial()"></div>
                     <div class="input-row"><label>粗さ</label><input type="range" id="inp-mat-rough" min="0" max="1" step="0.05" value="0.35" onchange="app.updateMaterial()"></div>
-                    <div class="input-row"><label>不透明度</label><input type="range" id="inp-mat-opac" min="0.05" max="1" step="0.05" value="1" onchange="app.updateMaterial()"></div>
+                    <div class="input-row"><label>不透明度</label><input type="range" id="inp-mat-opac" min="0.05" max="1" step="0.05" value="1" oninput="app.updateMaterial()" onchange="app.updateMaterial()"></div>
                     <div class="input-row">
                         <label style="width:auto;"><input type="checkbox" id="chk-mat-transparent" onchange="app.updateMaterial()"> 透過・ガラスブレンド有効 (Transparent)</label>
                     </div>
@@ -1391,13 +1412,16 @@
                     alert('先に輪切り選択したい断面の頂点を1つクリックして選択してください。');
                     return;
                 }
+                const axisEl = document.getElementById('sel-ring-axis');
+                const axis = axisEl ? axisEl.value : 'z';
                 const firstIdx = Array.from(this.selectedVertexIndices)[0];
                 const pos = this.selectedObj.geometry.attributes.position;
-                const targetZ = pos.getZ(firstIdx);
+                const targetVal = axis === 'x' ? pos.getX(firstIdx) : (axis === 'y' ? pos.getY(firstIdx) : pos.getZ(firstIdx));
 
                 this.selectedVertexIndices.clear();
                 for (let i = 0; i < pos.count; i++) {
-                    if (Math.abs(pos.getZ(i) - targetZ) < 0.05) {
+                    const val = axis === 'x' ? pos.getX(i) : (axis === 'y' ? pos.getY(i) : pos.getZ(i));
+                    if (Math.abs(val - targetVal) < 0.05) {
                         this.selectedVertexIndices.add(i);
                     }
                 }
@@ -1485,12 +1509,15 @@
                         geom.setAttribute('position', new THREE.Float32BufferAttribute(item.positions, 3));
                         this.recomputeSmoothNormals(geom);
 
+                        const opVal = item.opacity ?? 1.0;
+                        const isTrans = item.transparent ?? (opVal < 1.0);
                         const mat = new THREE.MeshStandardMaterial({
                             color: '#' + (item.color || 'b8bcc0'),
                             roughness: item.roughness ?? 0.35,
                             metalness: item.metalness ?? 0.35,
-                            opacity: item.opacity ?? 1.0,
-                            transparent: item.transparent ?? ((item.opacity ?? 1.0) < 1.0),
+                            opacity: opVal,
+                            transparent: isTrans,
+                            depthWrite: !isTrans || opVal >= 0.98,
                             side: THREE.DoubleSide,
                             flatShading: false
                         });
@@ -1666,6 +1693,9 @@
                     case 'stairs_ramp':
                         rawGeom = this.buildStairsGeometry();
                         break;
+                    case 'offroad_tire':
+                        rawGeom = this.buildOffroadTireBaseGeometry();
+                        break;
                     default:
                         rawGeom = new THREE.BoxGeometry(1, 1, 1);
                 }
@@ -1691,6 +1721,85 @@
                 this.saveSession();
             }
 
+            buildOffroadTireBaseGeometry() {
+                const parts = [];
+                const pushPart = (g, x, y, z, rx = 0, ry = 0, rz = 0) => {
+                    const ni = g.index ? g.toNonIndexed() : g;
+                    if (rx) ni.rotateX(rx);
+                    if (ry) ni.rotateY(ry);
+                    if (rz) ni.rotateZ(rz);
+                    ni.translate(x, y, z);
+                    parts.push(ni);
+                };
+                // タイヤカーカス（円筒ベース・X軸回転でホイール軸をX方向に）
+                const outerR = 0.65;
+                const width = 0.44;
+                pushPart(new THREE.CylinderGeometry(outerR, outerR, width, 36, 4), 0, 0, 0, 0, 0, Math.PI / 2);
+                // ホイールリム・ハブ
+                pushPart(new THREE.CylinderGeometry(0.36, 0.36, width + 0.03, 24, 1), 0, 0, 0, 0, 0, Math.PI / 2);
+
+                // 外周トレッドラグ（交互配置の激しい凹凸ブロック）
+                const lugs = 18;
+                for (let i = 0; i < lugs; i++) {
+                    const ang = (i / lugs) * Math.PI * 2;
+                    const sideOffset = (i % 2 === 0 ? 1 : -1) * 0.075;
+                    const rMid = outerR + 0.04;
+                    const py = Math.cos(ang) * rMid;
+                    const pz = Math.sin(ang) * rMid;
+                    const lugBox = new THREE.BoxGeometry(0.24, 0.09, 0.14).toNonIndexed();
+                    lugBox.rotateX(-ang);
+                    lugBox.translate(sideOffset, py, pz);
+                    parts.push(lugBox);
+                }
+                return this.mergeNonIndexedGeometries(parts);
+            }
+
+            applyOffroadTreadLugs() {
+                if (!this.selectedObj) return;
+                const lugH = Math.max(0.01, parseFloat(document.getElementById('inp-tread-height').value) || 0.09);
+                const lugCount = Math.max(4, Math.min(64, parseInt(document.getElementById('inp-tread-count').value) || 18));
+                this.pushUndo();
+
+                const oldGeom = this.selectedObj.geometry;
+                oldGeom.computeBoundingBox();
+                const bb = oldGeom.boundingBox;
+                const center = new THREE.Vector3();
+                bb.getCenter(center);
+
+                const baseNi = oldGeom.index ? oldGeom.toNonIndexed() : oldGeom.clone();
+                const pos = baseNi.attributes.position;
+                let maxR = 0.1;
+                for (let i = 0; i < pos.count; i++) {
+                    const dy = pos.getY(i) - center.y;
+                    const dz = pos.getZ(i) - center.z;
+                    const r = Math.hypot(dy, dz);
+                    if (r > maxR) maxR = r;
+                }
+
+                const parts = [baseNi];
+                const spanX = Math.max(0.2, bb.max.x - bb.min.x);
+                for (let k = 0; k < lugCount; k++) {
+                    const ang = (k / lugCount) * Math.PI * 2;
+                    const xOff = center.x + ((k % 2 === 0 ? 1 : -1) * spanX * 0.16);
+                    const rPos = maxR + lugH * 0.45;
+                    const py = center.y + Math.cos(ang) * rPos;
+                    const pz = center.z + Math.sin(ang) * rPos;
+                    const g = new THREE.BoxGeometry(spanX * 0.55, lugH, (2 * Math.PI * maxR / lugCount) * 0.65).toNonIndexed();
+                    g.rotateX(-ang);
+                    g.translate(xOff, py, pz);
+                    parts.push(g);
+                }
+
+                const merged = this.mergeNonIndexedGeometries(parts);
+                this.recomputeSmoothNormals(merged);
+                oldGeom.dispose();
+                this.selectedObj.geometry = merged;
+                this.refreshMeshWireframe(this.selectedObj);
+                if (this.interactionMode === 'edit') this.rebuildEditVisuals();
+                this.updateHUD();
+                this.saveSession();
+            }
+
             buildHumanoidBaseGeometry() {
                 const parts = [];
                 const pushPart = (g, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -1701,19 +1810,13 @@
                     ni.translate(x, y, z);
                     parts.push(ni);
                 };
-                // 頭部 & ヘルメット
                 pushPart(new THREE.SphereGeometry(0.13, 16, 12), 0, 1.68, 0.01);
-                // 首
                 pushPart(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), 0, 1.53, 0);
-                // 胸部・タクティカルベスト
                 pushPart(new THREE.BoxGeometry(0.38, 0.42, 0.24, 3, 4, 2), 0, 1.30, 0);
-                // 腹部・腰
                 pushPart(new THREE.CylinderGeometry(0.15, 0.16, 0.26, 14), 0, 0.98, 0);
-                // 左右上腕・前腕
                 [-1, 1].forEach(s => {
                     pushPart(new THREE.CylinderGeometry(0.065, 0.055, 0.32, 12), s * 0.25, 1.32, 0, 0, 0, s * -0.18);
                     pushPart(new THREE.CylinderGeometry(0.052, 0.042, 0.30, 12), s * 0.31, 1.04, 0.05, 0.25, 0, s * -0.08);
-                    // 大腿・脛・ブーツ
                     pushPart(new THREE.CylinderGeometry(0.09, 0.072, 0.44, 12), s * 0.10, 0.65, 0);
                     pushPart(new THREE.CylinderGeometry(0.068, 0.052, 0.42, 12), s * 0.10, 0.24, -0.02);
                     pushPart(new THREE.BoxGeometry(0.11, 0.09, 0.24), s * 0.10, 0.045, 0.05);
@@ -1729,18 +1832,12 @@
                     ni.translate(x, y, z);
                     parts.push(ni);
                 };
-                // アッパー＆ロアレシーバー
                 pushPart(new THREE.BoxGeometry(0.07, 0.12, 0.42, 2, 2, 4), 0, 0.06, 0);
-                // ピカティニーレール
                 pushPart(new THREE.BoxGeometry(0.045, 0.025, 0.56), 0, 0.13, 0.08);
-                // ハンドガード & バレル & マズル
                 pushPart(new THREE.BoxGeometry(0.062, 0.075, 0.34), 0, 0.07, 0.36);
                 pushPart(new THREE.CylinderGeometry(0.016, 0.018, 0.45, 12), 0, 0.075, 0.62, Math.PI / 2);
-                // マガジン (湾曲風)
                 pushPart(new THREE.BoxGeometry(0.048, 0.24, 0.09), 0, -0.10, 0.08, -0.22);
-                // ピストルグリップ
                 pushPart(new THREE.BoxGeometry(0.05, 0.16, 0.07), 0, -0.07, -0.13, 0.28);
-                // ストック
                 pushPart(new THREE.BoxGeometry(0.055, 0.13, 0.32), 0, 0.04, -0.36);
                 return this.mergeNonIndexedGeometries(parts);
             }
@@ -1754,11 +1851,8 @@
                     ni.translate(x, y, z);
                     parts.push(ni);
                 };
-                // 車体シャーシ (傾斜装甲)
                 pushPart(new THREE.BoxGeometry(2.2, 0.75, 4.8, 3, 2, 5), 0, 0.75, 0);
-                // キャビン / 砲塔上部構造
                 pushPart(new THREE.BoxGeometry(1.75, 0.58, 2.3, 2, 2, 3), 0, 1.38, -0.2);
-                // 4輪タイヤ
                 [[-1.15, 0.45, 1.55], [1.15, 0.45, 1.55], [-1.15, 0.45, -1.55], [1.15, 0.45, -1.55]].forEach(p => {
                     pushPart(new THREE.CylinderGeometry(0.45, 0.45, 0.34, 18), p[0], p[1], p[2], 0, Math.PI / 2);
                 });
@@ -1772,9 +1866,7 @@
                     ni.translate(x, y, z);
                     parts.push(ni);
                 };
-                // 建物本体 (3階建てモジュール)
                 pushPart(new THREE.BoxGeometry(6.0, 9.0, 6.0, 3, 4, 3), 0, 4.5, 0);
-                // 屋上パラペット外周壁
                 pushPart(new THREE.BoxGeometry(6.2, 0.6, 0.3), 0, 9.3, 2.95);
                 pushPart(new THREE.BoxGeometry(6.2, 0.6, 0.3), 0, 9.3, -2.95);
                 pushPart(new THREE.BoxGeometry(0.3, 0.6, 6.2), 2.95, 9.3, 0);
@@ -1789,7 +1881,6 @@
                     ni.translate(x, y, z);
                     parts.push(ni);
                 };
-                // 胸部高さの遮蔽壁 + 左右ピラー
                 pushPart(new THREE.BoxGeometry(3.2, 1.15, 0.35, 4, 2, 1), 0, 0.575, 0);
                 pushPart(new THREE.BoxGeometry(0.45, 1.45, 0.48), -1.65, 0.725, 0);
                 pushPart(new THREE.BoxGeometry(0.45, 1.45, 0.48), 1.65, 0.725, 0);
@@ -1850,11 +1941,9 @@
                     const b1 = v1.clone().add(n1);
                     const b2 = v2.clone().add(n2);
 
-                    // 表面 & 裏面(反転)
                     outPos.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
                     outPos.push(b0.x, b0.y, b0.z, b2.x, b2.y, b2.z, b1.x, b1.y, b1.z);
 
-                    // 側面リム3辺
                     const edges = [[v0, v1, b0, b1], [v1, v2, b1, b2], [v2, v0, b2, b0]];
                     edges.forEach(([tA, tB, botA, botB]) => {
                         outPos.push(tA.x, tA.y, tA.z, botA.x, botA.y, botA.z, botB.x, botB.y, botB.z);
@@ -1893,9 +1982,7 @@
                     const iv1 = v1.clone().lerp(center, bevelAmt);
                     const iv2 = v2.clone().lerp(center, bevelAmt);
 
-                    // 中央面
                     newPositions.push(iv0.x, iv0.y, iv0.z, iv1.x, iv1.y, iv1.z, iv2.x, iv2.y, iv2.z);
-                    // 3辺のベベル傾斜帯
                     newPositions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, iv1.x, iv1.y, iv1.z);
                     newPositions.push(v0.x, v0.y, v0.z, iv1.x, iv1.y, iv1.z, iv0.x, iv0.y, iv0.z);
 
@@ -1981,7 +2068,6 @@
                     return;
                 }
 
-                // UVが無いメッシュへ自動ボックス投影UVを生成
                 const geom = this.selectedObj.geometry;
                 if (!geom.attributes.uv) {
                     const pos = geom.attributes.position;
@@ -3170,8 +3256,9 @@
                     if (m.metalness !== undefined) m.metalness = met;
                     if (m.roughness !== undefined) m.roughness = rgh;
                     m.opacity = op;
-                    m.transparent = op < 1.0 || (chkTrans && chkTrans.checked);
-                    m.depthWrite = !m.transparent || op >= 0.98;
+                    const isTrans = op < 1.0 || (chkTrans && chkTrans.checked);
+                    m.transparent = isTrans;
+                    m.depthWrite = !isTrans || op >= 0.99;
                     m.needsUpdate = true;
                 });
                 this.saveSession();
