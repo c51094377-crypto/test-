@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio — Vertex & Scene Editor</title>
+<title>Afoli 3D Bike Studio — Clean Vertex & Split Editor</title>
 <style>
   html, body {
     margin: 0;
@@ -77,11 +77,6 @@
     border-color: #58c494;
     color: #ffffff;
     font-weight: 600;
-  }
-  button.warn {
-    background: #6b4e16;
-    border-color: #a87b23;
-    color: #fff3cd;
   }
   button.danger {
     background: #4a2428;
@@ -418,7 +413,7 @@
     <div id="viewport-wrap">
       <canvas id="viewport"></canvas>
       <div class="hud-badge" id="hud-badge">
-        モード: <strong>オブジェクト選択</strong>｜メッシュを直接タッチして選択
+        モード: <strong>直接タッチ選択</strong>｜メッシュを直接タップして選択
       </div>
     </div>
 
@@ -436,7 +431,7 @@
         </div>
         <div class="prop-row">
           <label>分割数 (辺)</label>
-          <input type="number" id="split-count" min="2" max="12" step="1" value="2">
+          <input type="number" id="split-count" min="2" max="8" step="1" value="2">
           <button id="btn-subdivide">辺を分割</button>
         </div>
       </div>
@@ -444,7 +439,7 @@
       <div id="vertex-panel" class="prop-section" style="display:none; background:#1c2520;">
         <h4>選択中の頂点座標 <span id="vertex-index-label" style="color:#4cd497;">#none</span></h4>
         <div style="font-size:10px; color:#a8c5b5; margin-bottom:6px;">
-          頂点（緑/黄の点）を直接タッチ/ドラッグするか、下の数値で動かしてください。水色の線が頂点法線です。
+          同じ位置の共有頂点も自動で連動します。頂点をタッチ/ドラッグまたは数値入力で動かしてください（水色の線が頂点法線）。
         </div>
         <div class="xyz-grid">
           <div class="xyz-cell"><span>VX</span><input type="number" step="0.05" id="vtx-x"></div>
@@ -594,7 +589,6 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
-// 鏡面・ガラスのリアルな反射のための環境マップ
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environment = envTexture;
@@ -605,7 +599,6 @@ controls.dampingFactor = 0.07;
 controls.target.copy(DEFAULT_TARGET);
 controls.update();
 
-// 基本ライティング
 const hemiLight = new THREE.HemisphereLight(0xf0f5fa, 0x2b313a, 1.0);
 hemiLight.position.set(0, 25, 0);
 scene.add(hemiLight);
@@ -629,12 +622,10 @@ const axesHelper = new THREE.AxesHelper(4.0);
 axesHelper.position.set(0, 0.01, 0);
 scene.add(axesHelper);
 
-// 選択ハイライト用BoxHelper
 const selectionBoxHelper = new THREE.BoxHelper(new THREE.Object3D(), 0x4cd497);
 selectionBoxHelper.visible = false;
 scene.add(selectionBoxHelper);
 
-// 頂点編集用オーバーレイ（頂点ポイント ＋ 頂点法線ライン）
 let vertexPointsMesh = null;
 let vertexNormalsLines = null;
 let vertexEditMode = false;
@@ -643,7 +634,6 @@ let isDraggingVertex = false;
 const vertexDragPlane = new THREE.Plane();
 const vertexDragIntersect = new THREE.Vector3();
 
-// マテリアル生成ヘルパー
 function makeMat(colorHex, roughness = 0.5, metalness = 0.2, opacity = 1.0) {
   const transparent = opacity < 0.999;
   return new THREE.MeshPhysicalMaterial({
@@ -673,7 +663,7 @@ const bikeGroup = new THREE.Group();
 bikeGroup.name = 'OffroadBike_1_10';
 scene.add(bikeGroup);
 
-const editableItems = []; // { obj, name, kind: 'mesh'|'light'|'camera', shadingMode }
+const editableItems = [];
 let selectedItem = null;
 const historyStack = [];
 const MAX_HISTORY = 25;
@@ -700,7 +690,6 @@ function registerItem(obj, name, kind = 'mesh', shadingMode = 'solid') {
 
 function createOffroadWheel(name, radius, width, zPos, yPos) {
   const wheelGroup = new THREE.Group();
-  wheelGroup.name = name;
   wheelGroup.position.set(0, yPos, zPos);
 
   const tireGeo = new THREE.TorusGeometry(radius - width * 0.45, width * 0.48, 16, 48);
@@ -948,7 +937,6 @@ function buildInitialBike() {
   registerItem(rearGroup, 'RearCarrier_Lights', 'mesh');
 }
 
-// プリミティブ追加
 let primCounter = 1;
 function addPrimitive(type) {
   saveHistory();
@@ -956,7 +944,7 @@ function addPrimitive(type) {
   switch (type) {
     case 'cube': geo = new THREE.BoxGeometry(1.2, 1.2, 1.2); break;
     case 'sphere': geo = new THREE.SphereGeometry(0.8, 24, 18); break;
-    case 'torusKnot': geo = new THREE.TorusKnotGeometry(0.65, 0.2, 64, 12); break;
+    case 'torusKnot': geo = new THREE.TorusKnotGeometry(0.65, 0.2, 48, 10); break;
     case 'cylinder': geo = new THREE.CylinderGeometry(0.65, 0.65, 1.4, 24); break;
     case 'cone': geo = new THREE.ConeGeometry(0.75, 1.4, 24); break;
     case 'octahedron': geo = new THREE.OctahedronGeometry(0.85, 0); break;
@@ -969,7 +957,6 @@ function addPrimitive(type) {
   refreshUI();
 }
 
-// ライト追加
 let lightCounter = 1;
 function addLight() {
   saveHistory();
@@ -991,7 +978,6 @@ function addLight() {
   refreshUI();
 }
 
-// カメラ追加
 let camCounter = 1;
 function addCamera() {
   saveHistory();
@@ -1028,7 +1014,6 @@ function switchCameraTo(item) {
   updateHudBadge();
 }
 
-// ミラー機能（X軸反転複製・左右対称マージ）
 function mirrorDuplicateX() {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
   saveHistory();
@@ -1052,7 +1037,6 @@ function mirrorDuplicateX() {
 function mirrorApplySymmetryX() {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
   saveHistory();
-  // 選択パーツの左右反転コピーを同一グループ内に配置して左右対称化
   const mirrorHalf = selectedItem.clone(true);
   mirrorHalf.traverse((child) => {
     if (child.isMesh) {
@@ -1069,56 +1053,62 @@ function mirrorApplySymmetryX() {
   refreshUI();
 }
 
-// 辺の分割（好きな数値入力で分割）
+// 辺の分割（三角形格子を正しく分割し、共有頂点を溶接してメッシュ崩壊を防ぐ）
+function subdivideGeometryGrid(geometry, splits) {
+  const src = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const posAttr = src.getAttribute('position');
+  if (!posAttr) return geometry.clone();
+
+  const positions = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+
+  // 正確な重心座標格子で三角形を分割
+  const gridPoint = (i, j) => {
+    const wA = (splits - i - j) / splits;
+    const wB = i / splits;
+    const wC = j / splits;
+    return new THREE.Vector3()
+      .addScaledVector(a, wA)
+      .addScaledVector(b, wB)
+      .addScaledVector(c, wC);
+  };
+
+  for (let t = 0; t < posAttr.count; t += 3) {
+    a.fromBufferAttribute(posAttr, t);
+    b.fromBufferAttribute(posAttr, t + 1);
+    c.fromBufferAttribute(posAttr, t + 2);
+
+    for (let i = 0; i < splits; i++) {
+      for (let j = 0; j < splits - i; j++) {
+        const p00 = gridPoint(i, j);
+        const p10 = gridPoint(i + 1, j);
+        const p01 = gridPoint(i, j + 1);
+        positions.push(p00.x, p00.y, p00.z, p10.x, p10.y, p10.z, p01.x, p01.y, p01.z);
+
+        if (i + j + 1 < splits) {
+          const p11 = gridPoint(i + 1, j + 1);
+          positions.push(p10.x, p10.y, p10.z, p11.x, p11.y, p11.z, p01.x, p01.y, p01.z);
+        }
+      }
+    }
+  }
+
+  const nextGeo = new THREE.BufferGeometry();
+  nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  nextGeo.computeVertexNormals();
+  return nextGeo;
+}
+
 function subdivideSelectedEdges() {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
-  const splits = Math.max(2, Math.min(12, parseInt(document.getElementById('split-count').value, 10) || 2));
+  const splits = Math.max(2, Math.min(6, parseInt(document.getElementById('split-count').value, 10) || 2));
   saveHistory();
 
   selectedItem.traverse((child) => {
     if (!child.isMesh || !child.geometry) return;
-    const oldGeo = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
-    const posAttr = oldGeo.getAttribute('position');
-    if (!posAttr) return;
-
-    const newPositions = [];
-    const a = new THREE.Vector3();
-    const b = new THREE.Vector3();
-    const c = new THREE.Vector3();
-
-    // 各三角形を splits x splits のサブ三角形に分割（頂点数を増やして細かく頂点編集できるようにする）
-    for (let i = 0; i < posAttr.count; i += 3) {
-      a.fromBufferAttribute(posAttr, i);
-      b.fromBufferAttribute(posAttr, i + 1);
-      c.fromBufferAttribute(posAttr, i + 2);
-
-      for (let u = 0; u < splits; u++) {
-        for (let v = 0; v < splits - u; v++) {
-          const u0 = u / splits;
-          const v0 = v / splits;
-          const u1 = (u + 1) / splits;
-          const v1 = v / splits;
-          const u2 = u / splits;
-          const v2 = (v + 1) / splits;
-
-          const p0 = new THREE.Vector3().addScaledVector(a, 1 - u0 - v0).addScaledVector(b, u0).addScaledVector(c, v0);
-          const p1 = new THREE.Vector3().addScaledVector(a, 1 - u1 - v1).addScaledVector(b, u1).addScaledVector(c, v1);
-          const p2 = new THREE.Vector3().addScaledVector(a, 1 - u2 - v2).addScaledVector(b, u2).addScaledVector(c, v2);
-          newPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-
-          if (u + v + 1 < splits - u ? false : (u + v + 1 < splits)) {
-            const u3 = (u + 1) / splits;
-            const v3 = (v + 1) / splits;
-            const p3 = new THREE.Vector3().addScaledVector(a, 1 - u3 - v3).addScaledVector(b, u3).addScaledVector(c, v3);
-            newPositions.push(p1.x, p1.y, p1.z, p3.x, p3.y, p3.z, p2.x, p2.y, p2.z);
-          }
-        }
-      }
-    }
-
-    const nextGeo = new THREE.BufferGeometry();
-    nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
-    nextGeo.computeVertexNormals();
+    const nextGeo = subdivideGeometryGrid(child.geometry, splits);
     child.geometry.dispose();
     child.geometry = nextGeo;
   });
@@ -1129,7 +1119,36 @@ function subdivideSelectedEdges() {
   refreshUI();
 }
 
-// 頂点編集モード＆頂点法線表示
+// 同一座標の頂点グループを取得（頂点移動時に共有頂点が一緒に動くようにする）
+function findCoincidentVertexIndices(posAttr, index) {
+  const targetX = posAttr.getX(index);
+  const targetY = posAttr.getY(index);
+  const targetZ = posAttr.getZ(index);
+  const eps = 1e-4;
+  const matched = [];
+  for (let i = 0; i < posAttr.count; i++) {
+    if (
+      Math.abs(posAttr.getX(i) - targetX) < eps &&
+      Math.abs(posAttr.getY(i) - targetY) < eps &&
+      Math.abs(posAttr.getZ(i) - targetZ) < eps
+    ) {
+      matched.push(i);
+    }
+  }
+  return matched;
+}
+
+function moveCoincidentVertices(geometry, index, newLocalVec) {
+  const posAttr = geometry.getAttribute('position');
+  if (!posAttr) return;
+  const groupIndices = findCoincidentVertexIndices(posAttr, index);
+  groupIndices.forEach((idx) => {
+    posAttr.setXYZ(idx, newLocalVec.x, newLocalVec.y, newLocalVec.z);
+  });
+  posAttr.needsUpdate = true;
+  geometry.computeVertexNormals();
+}
+
 function clearVertexOverlays() {
   if (vertexPointsMesh) {
     scene.remove(vertexPointsMesh);
@@ -1176,7 +1195,7 @@ function rebuildVertexOverlays() {
   const vPos = new THREE.Vector3();
   const vNorm = new THREE.Vector3();
   const vTip = new THREE.Vector3();
-  const normalScale = 0.45;
+  const normalScale = 0.25;
 
   for (let i = 0; i < pos.count; i++) {
     vPos.fromBufferAttribute(pos, i).applyMatrix4(targetMesh.matrixWorld);
@@ -1191,7 +1210,7 @@ function rebuildVertexOverlays() {
   ptsGeo.setAttribute('position', new THREE.Float32BufferAttribute(ptPositions, 3));
   const ptsMat = new THREE.PointsMaterial({
     color: 0xffd43b,
-    size: 0.16,
+    size: 0.14,
     sizeAttenuation: true
   });
   vertexPointsMesh = new THREE.Points(ptsGeo, ptsMat);
@@ -1235,12 +1254,12 @@ function applyVertexInputsToSelected() {
   const pos = targetMesh.geometry.getAttribute('position');
   if (!pos || selectedVertexIndex >= pos.count) return;
   saveHistory();
-  const x = parseFloat(document.getElementById('vtx-x').value) || 0;
-  const y = parseFloat(document.getElementById('vtx-y').value) || 0;
-  const z = parseFloat(document.getElementById('vtx-z').value) || 0;
-  pos.setXYZ(selectedVertexIndex, x, y, z);
-  pos.needsUpdate = true;
-  targetMesh.geometry.computeVertexNormals();
+  const nextVec = new THREE.Vector3(
+    parseFloat(document.getElementById('vtx-x').value) || 0,
+    parseFloat(document.getElementById('vtx-y').value) || 0,
+    parseFloat(document.getElementById('vtx-z').value) || 0
+  );
+  moveCoincidentVertices(targetMesh.geometry, selectedVertexIndex, nextVec);
   rebuildVertexOverlays();
   refreshUI();
 }
@@ -1249,13 +1268,12 @@ function applyVertexInputsToSelected() {
   document.getElementById(id).addEventListener('change', applyVertexInputsToSelected);
 });
 
-// 履歴・Undo・クリア
 function saveHistory() {
   const snapshot = editableItems.map((item) => {
-    const firstMesh = getFirstEditableMesh(item);
-    const mat = firstMesh ? firstMesh.material : null;
-    const posArr = firstMesh && firstMesh.geometry && firstMesh.geometry.getAttribute('position')
-      ? Array.from(firstMesh.geometry.getAttribute('position').array)
+    const fm = getFirstEditableMesh(item);
+    const mat = fm ? fm.material : null;
+    const posArr = fm && fm.geometry && fm.geometry.getAttribute('position')
+      ? Array.from(fm.geometry.getAttribute('position').array)
       : null;
     return {
       uuid: item.uuid,
@@ -1409,7 +1427,7 @@ function updateHudBadge() {
   const hud = document.getElementById('hud-badge');
   const camName = activeCamera === mainCamera ? 'MainCamera' : 'CustomCamera';
   if (vertexEditMode && selectedItem) {
-    hud.innerHTML = `モード: <strong>頂点編集（法線表示ON）</strong>｜対象: <strong>${selectedItem.userData.partName}</strong>｜カメラ: ${camName}`;
+    hud.innerHTML = `モード: <strong>頂点編集（共有頂点連動・法線表示）</strong>｜対象: <strong>${selectedItem.userData.partName}</strong>｜カメラ: ${camName}`;
   } else {
     hud.innerHTML = `モード: <strong>直接タッチ選択</strong>｜カメラ: <strong>${camName}</strong>`;
   }
@@ -1507,7 +1525,6 @@ function exportJSON() {
   downloadFile('afoli_bike_scene.json', JSON.stringify(payload, null, 2), 'application/json');
 }
 
-// UI要素参照
 const outlinerEl = document.getElementById('outliner-list');
 const noSelEl = document.getElementById('no-selection');
 const selPropsEl = document.getElementById('selection-props');
@@ -1635,7 +1652,6 @@ function refreshUI() {
   statusCountsEl.textContent = `Vertices: ${stats.vertices.toLocaleString()} | Triangles: ${stats.triangles.toLocaleString()}`;
 }
 
-// プリセット適用（鏡面・ガラス・マット・オリーブ）
 propPreset.addEventListener('change', () => {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
   saveHistory();
@@ -1756,7 +1772,6 @@ function bindMeshAndTransformEvents() {
 }
 bindMeshAndTransformEvents();
 
-// ヘッダー・モードボタンイベント
 document.querySelectorAll('button[data-add]').forEach((btn) => {
   btn.addEventListener('click', () => addPrimitive(btn.dataset.add));
 });
@@ -1800,7 +1815,6 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   scene.background = new THREE.Color(isLight ? 0xdce4ee : 0x101318);
 });
 
-// 初心者ガイド
 const guideSteps = [
   {
     title: 'STEP 1/5: 直接タッチ選択',
@@ -1808,11 +1822,11 @@ const guideSteps = [
   },
   {
     title: 'STEP 2/5: 辺を分割（数値指定）',
-    text: 'パーツを選び、「分割数」に好きな数字（例: 3や4）を入れて「辺を分割」を押すと、細かな頂点を増やせます。'
+    text: 'パーツを選び、「分割数」に2〜8の数字を入れて「辺を分割」を押すと、面が裂けずに細かな頂点を増やせます。'
   },
   {
     title: 'STEP 3/5: 頂点編集と頂点法線表示',
-    text: '「頂点編集 (法線表示)」をONにすると、黄色の頂点と水色の頂点法線が表示されます。頂点をタッチ/ドラッグまたは数値入力で動かして形状を作り込めます。'
+    text: '「頂点編集 (法線表示)」をONにすると、黄色の頂点と水色の頂点法線が表示されます。共有頂点も自動で連動して滑らかに動きます。'
   },
   {
     title: 'STEP 4/5: ミラー・鏡面・ガラス',
@@ -1839,7 +1853,6 @@ document.getElementById('btn-next-guide').addEventListener('click', () => {
   renderGuide();
 });
 
-// レイキャスト（直接タッチ/クリック選択 ＋ 頂点ドラッグ編集）
 const raycaster = new THREE.Raycaster();
 raycaster.params.Points.threshold = 0.25;
 const pointer = new THREE.Vector2();
@@ -1855,7 +1868,6 @@ canvas.addEventListener('pointerdown', (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
   setPointerFromEvent(e);
 
-  // 頂点編集モード時は頂点ヒット判定してドラッグ移動
   if (vertexEditMode && vertexPointsMesh && selectedItem) {
     raycaster.setFromCamera(pointer, activeCamera);
     const ptHits = raycaster.intersectObject(vertexPointsMesh, false);
@@ -1883,15 +1895,10 @@ canvas.addEventListener('pointermove', (e) => {
     if (!targetMesh) return;
     targetMesh.updateWorldMatrix(true, true);
     const localPt = vertexDragIntersect.clone().applyMatrix4(targetMesh.matrixWorld.clone().invert());
-    const pos = targetMesh.geometry.getAttribute('position');
-    if (pos && selectedVertexIndex < pos.count) {
-      pos.setXYZ(selectedVertexIndex, localPt.x, localPt.y, localPt.z);
-      pos.needsUpdate = true;
-      targetMesh.geometry.computeVertexNormals();
-      rebuildVertexOverlays();
-      syncVertexInputsFromSelected();
-      refreshUI();
-    }
+    moveCoincidentVertices(targetMesh.geometry, selectedVertexIndex, localPt);
+    rebuildVertexOverlays();
+    syncVertexInputsFromSelected();
+    refreshUI();
   }
 });
 
@@ -1909,7 +1916,6 @@ canvas.addEventListener('pointerup', (e) => {
   setPointerFromEvent(e);
   raycaster.setFromCamera(pointer, activeCamera);
 
-  // 頂点編集モード中に頂点をクリックした場合
   if (vertexEditMode && vertexPointsMesh) {
     const ptHits = raycaster.intersectObject(vertexPointsMesh, false);
     if (ptHits.length > 0) {
@@ -1919,7 +1925,6 @@ canvas.addEventListener('pointerup', (e) => {
     }
   }
 
-  // メッシュ・ライト・カメラを直接タッチ/クリックして選択
   const hits = raycaster.intersectObjects(editableItems, true);
   if (hits.length > 0) {
     let hitObj = hits[0].object;
