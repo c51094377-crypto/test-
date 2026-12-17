@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio — Keyboard & Vertex Editor</title>
+<title>Afoli 3D Bike Studio — Axis Lock & Batch Vertex Select</title>
 <style>
   html, body {
     margin: 0;
@@ -100,7 +100,7 @@
     overflow: hidden;
   }
   aside.right {
-    width: 295px;
+    width: 305px;
     background: #191d24;
     border-left: 1px solid #2d3542;
     display: flex;
@@ -129,16 +129,6 @@
     font-weight: 700;
     color: #8ce99a;
     margin-bottom: 4px;
-  }
-  .shortcut-note {
-    margin: 0 8px 8px;
-    padding: 7px 9px;
-    background: #1c242b;
-    border: 1px solid #2d3e4a;
-    border-radius: 6px;
-    font-size: 10px;
-    line-height: 1.5;
-    color: #b8d0de;
   }
   .outliner-list {
     flex: 1;
@@ -192,18 +182,27 @@
     display: block;
     touch-action: none;
   }
+  #marquee-box {
+    position: absolute;
+    border: 1.5px dashed #4cd497;
+    background: rgba(76, 212, 151, 0.16);
+    pointer-events: none;
+    display: none;
+    z-index: 6;
+  }
   .hud-badge {
     position: absolute;
     top: 10px;
     left: 10px;
-    background: rgba(20, 25, 33, 0.88);
+    background: rgba(20, 25, 33, 0.9);
     border: 1px solid #3b475c;
     border-radius: 6px;
     padding: 6px 10px;
     font-size: 11px;
     color: #e8ecf1;
     pointer-events: none;
-    line-height: 1.4;
+    line-height: 1.45;
+    z-index: 5;
   }
   .hud-badge strong {
     color: #4cd497;
@@ -242,10 +241,6 @@
     border-radius: 4px;
     padding: 4px 6px;
     font-size: 11px;
-  }
-  .prop-row input[type="text"]:focus {
-    outline: 2px solid #4cd497;
-    border-color: #4cd497;
   }
   .prop-row input[type="color"] {
     width: 36px;
@@ -289,6 +284,12 @@
   .btn-row button {
     flex: 1;
   }
+  .shortcut-note {
+    font-size: 10px;
+    color: #9fb0c4;
+    line-height: 1.5;
+    margin-top: 4px;
+  }
   footer.statusbar {
     height: 28px;
     background: #1c2129;
@@ -327,8 +328,7 @@
     color: #4a5568;
     border-color: #e2e8f0;
   }
-  body.light-theme .guide-box,
-  body.light-theme .shortcut-note {
+  body.light-theme .guide-box {
     background: #edf2f7;
     border-color: #cbd5e0;
     color: #2d3748;
@@ -392,7 +392,7 @@
   <header>
     <div class="brand">
       <span>AFOLI 3D STUDIO</span>
-      <span class="badge">WASD • DEL • TAB • SPACE</span>
+      <span class="badge">AXIS LOCK • BATCH VERTEX • WASD</span>
     </div>
     <div class="toolbar" id="toolbar">
       <button data-add="cube">+ Cube</button>
@@ -413,29 +413,25 @@
 
   <div class="main-area">
     <aside class="left">
-      <div class="panel-title">初心者ガイド & パーツ一覧</div>
+      <div class="panel-title">ショートカット & パーツ一覧</div>
       <div class="guide-box">
-        <div class="guide-step" id="guide-step-title">STEP 1/5: 直接タッチ選択</div>
-        <div id="guide-step-text">ビューポート上のメッシュやパーツを直接タップ/クリックすると即座に選択されます。選択中は緑色の枠（BoxHelper）で対象が明確に表示されます。</div>
-        <div style="margin-top:6px; display:flex; gap:4px;">
-          <button id="btn-prev-guide" style="flex:1; padding:3px 6px;">前へ</button>
-          <button id="btn-next-guide" style="flex:1; padding:3px 6px;">次へ</button>
+        <div class="guide-step">操作ショートカット</div>
+        <div>
+          ・<strong>WASD / QE</strong>: 頂点/メッシュ移動<br>
+          ・<strong>Shift+ドラッグ</strong>: 頂点矩形一括選択<br>
+          ・<strong>Delete / Backspace</strong>: 選択メッシュ削除<br>
+          ・<strong>Tab</strong>: 1つ戻る（Undo）<br>
+          ・<strong>Space</strong>: 選択メッシュの名称変更
         </div>
-      </div>
-      <div class="shortcut-note">
-        <strong>ショートカット:</strong><br>
-        ・<strong>WASD</strong>: 頂点編集モードON＋選択頂点を移動（W/S: 前後Z, A/D: 左右X）<br>
-        ・<strong>Delete / Backspace</strong>: 選択メッシュ削除<br>
-        ・<strong>Tab</strong>: 一つ戻る（Undo）<br>
-        ・<strong>Space</strong>: 名称入力欄へフォーカス
       </div>
       <div class="outliner-list" id="outliner-list"></div>
     </aside>
 
     <div id="viewport-wrap">
       <canvas id="viewport"></canvas>
+      <div id="marquee-box"></div>
       <div class="hud-badge" id="hud-badge">
-        モード: <strong>直接タッチ選択</strong>｜WASD: 頂点編集 ｜ Del: 削除 ｜ Tab: 戻る ｜ Space: 名称
+        モード: <strong>直接タッチ選択＆メッシュ移動</strong>
       </div>
     </div>
 
@@ -443,9 +439,10 @@
       <div class="panel-title">プロパティインスペクター</div>
 
       <div class="prop-section">
-        <h4>分割・頂点編集・ミラー</h4>
-        <div class="btn-row" style="margin-bottom:8px;">
-          <button id="btn-vertex-mode">頂点編集 (法線表示)</button>
+        <h4>メッシュ移動・頂点編集・ミラー・分割</h4>
+        <div class="btn-row" style="margin-bottom:6px;">
+          <button id="btn-move-mode" class="active">メッシュドラッグ移動: ON</button>
+          <button id="btn-vertex-mode">頂点編集 (法線)</button>
         </div>
         <div class="btn-row" style="margin-bottom:8px;">
           <button id="btn-mirror-x">ミラー複製 (X軸)</button>
@@ -462,10 +459,28 @@
       </div>
 
       <div id="vertex-panel" class="prop-section" style="display:none; background:#1c2520;">
-        <h4>選択中の頂点座標 <span id="vertex-index-label" style="color:#4cd497;">#none</span></h4>
-        <div style="font-size:10px; color:#a8c5b5; margin-bottom:6px;">
-          W/S: 前後(Z)、A/D: 左右(X) で頂点を動かせます。頂点タッチ/ドラッグや数値入力にも対応。
+        <h4>頂点一括選択 & 軸指定 <span id="vertex-count-label" style="color:#4cd497;">0個選択</span></h4>
+
+        <div class="prop-row">
+          <label>移動軸</label>
+          <div class="btn-row" style="margin-top:0; flex:1;">
+            <button data-axis="XYZ" class="axis-btn active">XYZ</button>
+            <button data-axis="X" class="axis-btn">X</button>
+            <button data-axis="Y" class="axis-btn">Y</button>
+            <button data-axis="Z" class="axis-btn">Z</button>
+          </div>
         </div>
+
+        <div class="btn-row" style="margin-bottom:6px;">
+          <button id="btn-box-select-mode">矩形一括選択: OFF</button>
+          <button id="btn-select-all-vtx">全頂点選択</button>
+          <button id="btn-clear-vtx">選択解除</button>
+        </div>
+
+        <div style="font-size:10px; color:#a8c5b5; margin-bottom:6px;">
+          クリックで頂点選択、Shift+ドラッグ（または矩形一括選択ON）で複数頂点を一括選択し、ドラッグまたはWASDで一括移動できます。
+        </div>
+
         <div class="xyz-grid">
           <div class="xyz-cell"><span>VX</span><input type="number" step="0.05" id="vtx-x"></div>
           <div class="xyz-cell"><span>VY</span><input type="number" step="0.05" id="vtx-y"></div>
@@ -482,7 +497,7 @@
 
       <div id="selection-props" style="display:none;">
         <div class="prop-section">
-          <h4>基本設定（Spaceで名称入力）</h4>
+          <h4>基本設定（Spaceで名称変更）</h4>
           <div class="prop-row">
             <label>名前</label>
             <input type="text" id="prop-name">
@@ -490,6 +505,9 @@
           <div class="prop-row">
             <label>表示</label>
             <input type="checkbox" id="prop-visible">
+          </div>
+          <div class="btn-row">
+            <button id="btn-delete-selected" class="danger">メッシュ削除 (Delete)</button>
           </div>
         </div>
 
@@ -595,6 +613,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const canvas = document.getElementById('viewport');
 const wrap = document.getElementById('viewport-wrap');
+const marqueeBox = document.getElementById('marquee-box');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101318);
@@ -651,13 +670,26 @@ const selectionBoxHelper = new THREE.BoxHelper(new THREE.Object3D(), 0x4cd497);
 selectionBoxHelper.visible = false;
 scene.add(selectionBoxHelper);
 
+let meshDragMoveEnabled = true;
+let isDraggingMesh = false;
+const meshDragPlane = new THREE.Plane();
+const meshDragIntersect = new THREE.Vector3();
+const meshDragOffset = new THREE.Vector3();
+
 let vertexPointsMesh = null;
+let vertexSelectedPointsMesh = null;
 let vertexNormalsLines = null;
 let vertexEditMode = false;
-let selectedVertexIndex = null;
+let boxSelectMode = false;
+let isMarqueeSelecting = false;
+let marqueeStart = { x: 0, y: 0 };
+
+let activeAxis = 'XYZ'; // 'XYZ' | 'X' | 'Y' | 'Z'
+let selectedVertexIndices = new Set();
 let isDraggingVertex = false;
 const vertexDragPlane = new THREE.Plane();
 const vertexDragIntersect = new THREE.Vector3();
+const vertexDragPrevWorld = new THREE.Vector3();
 
 function makeMat(colorHex, roughness = 0.5, metalness = 0.2, opacity = 1.0) {
   const transparent = opacity < 0.999;
@@ -691,7 +723,7 @@ scene.add(bikeGroup);
 const editableItems = [];
 let selectedItem = null;
 const historyStack = [];
-const MAX_HISTORY = 25;
+const MAX_HISTORY = 30;
 
 function registerItem(obj, name, kind = 'mesh', shadingMode = 'solid') {
   obj.userData.partName = name;
@@ -1136,6 +1168,7 @@ function subdivideSelectedEdges() {
     child.geometry = nextGeo;
   });
 
+  selectedVertexIndices.clear();
   if (vertexEditMode) {
     rebuildVertexOverlays();
   }
@@ -1170,33 +1203,79 @@ function separateSelectedMeshes() {
   refreshUI();
 }
 
-function findCoincidentVertexIndices(posAttr, index) {
-  const targetX = posAttr.getX(index);
-  const targetY = posAttr.getY(index);
-  const targetZ = posAttr.getZ(index);
+function expandCoincidentIndices(posAttr, baseIndices) {
+  const expanded = new Set(baseIndices);
   const eps = 1e-4;
-  const matched = [];
+  const targets = Array.from(baseIndices).map((idx) => ({
+    x: posAttr.getX(idx),
+    y: posAttr.getY(idx),
+    z: posAttr.getZ(idx)
+  }));
+
   for (let i = 0; i < posAttr.count; i++) {
-    if (
-      Math.abs(posAttr.getX(i) - targetX) < eps &&
-      Math.abs(posAttr.getY(i) - targetY) < eps &&
-      Math.abs(posAttr.getZ(i) - targetZ) < eps
-    ) {
-      matched.push(i);
+    if (expanded.has(i)) continue;
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+    for (let t = 0; t < targets.length; t++) {
+      if (
+        Math.abs(x - targets[t].x) < eps &&
+        Math.abs(y - targets[t].y) < eps &&
+        Math.abs(z - targets[t].z) < eps
+      ) {
+        expanded.add(i);
+        break;
+      }
     }
   }
-  return matched;
+  return expanded;
 }
 
-function moveCoincidentVertices(geometry, index, newLocalVec) {
+function applyAxisFilterDelta(dx, dy, dz) {
+  return {
+    dx: (activeAxis === 'XYZ' || activeAxis === 'X') ? dx : 0,
+    dy: (activeAxis === 'XYZ' || activeAxis === 'Y') ? dy : 0,
+    dz: (activeAxis === 'XYZ' || activeAxis === 'Z') ? dz : 0
+  };
+}
+
+function translateSelectedVerticesByLocalDelta(geometry, rawDx, rawDy, rawDz) {
   const posAttr = geometry.getAttribute('position');
-  if (!posAttr) return;
-  const groupIndices = findCoincidentVertexIndices(posAttr, index);
-  groupIndices.forEach((idx) => {
-    posAttr.setXYZ(idx, newLocalVec.x, newLocalVec.y, newLocalVec.z);
+  if (!posAttr || selectedVertexIndices.size === 0) return;
+  const { dx, dy, dz } = applyAxisFilterDelta(rawDx, rawDy, rawDz);
+  if (dx === 0 && dy === 0 && dz === 0) return;
+
+  const groupSet = expandCoincidentIndices(posAttr, selectedVertexIndices);
+  groupSet.forEach((idx) => {
+    posAttr.setXYZ(idx, posAttr.getX(idx) + dx, posAttr.getY(idx) + dy, posAttr.getZ(idx) + dz);
   });
   posAttr.needsUpdate = true;
   geometry.computeVertexNormals();
+}
+
+function nudgeSelectedVertex(rawDx, rawDy, rawDz) {
+  if (!vertexEditMode || selectedVertexIndices.size === 0 || !selectedItem) return;
+  const targetMesh = getFirstEditableMesh(selectedItem);
+  if (!targetMesh) return;
+  const { dx, dy, dz } = applyAxisFilterDelta(rawDx, rawDy, rawDz);
+  if (dx === 0 && dy === 0 && dz === 0) return;
+  saveHistory();
+  translateSelectedVerticesByLocalDelta(targetMesh.geometry, dx, dy, dz);
+  rebuildVertexOverlays();
+  syncVertexInputsFromSelected();
+  refreshUI();
+}
+
+function nudgeSelectedItem(rawDx, rawDy, rawDz) {
+  if (!selectedItem) return;
+  const { dx, dy, dz } = applyAxisFilterDelta(rawDx, rawDy, rawDz);
+  if (dx === 0 && dy === 0 && dz === 0) return;
+  saveHistory();
+  selectedItem.position.x += dx;
+  selectedItem.position.y += dy;
+  selectedItem.position.z += dz;
+  if (vertexEditMode) rebuildVertexOverlays();
+  refreshUI();
 }
 
 function clearVertexOverlays() {
@@ -1206,14 +1285,18 @@ function clearVertexOverlays() {
     vertexPointsMesh.material.dispose();
     vertexPointsMesh = null;
   }
+  if (vertexSelectedPointsMesh) {
+    scene.remove(vertexSelectedPointsMesh);
+    vertexSelectedPointsMesh.geometry.dispose();
+    vertexSelectedPointsMesh.material.dispose();
+    vertexSelectedPointsMesh = null;
+  }
   if (vertexNormalsLines) {
     scene.remove(vertexNormalsLines);
     vertexNormalsLines.geometry.dispose();
     vertexNormalsLines.material.dispose();
     vertexNormalsLines = null;
   }
-  selectedVertexIndex = null;
-  document.getElementById('vertex-index-label').textContent = '#none';
 }
 
 function getFirstEditableMesh(item) {
@@ -1227,7 +1310,6 @@ function getFirstEditableMesh(item) {
 }
 
 function rebuildVertexOverlays() {
-  const keepIdx = selectedVertexIndex;
   clearVertexOverlays();
   if (!vertexEditMode || !selectedItem || selectedItem.userData.kind !== 'mesh') return;
 
@@ -1242,15 +1324,21 @@ function rebuildVertexOverlays() {
   if (!pos || !norm) return;
 
   const ptPositions = [];
+  const selPositions = [];
   const normalLinePositions = [];
   const vPos = new THREE.Vector3();
   const vNorm = new THREE.Vector3();
   const vTip = new THREE.Vector3();
   const normalScale = 0.25;
 
+  const expandedSelected = expandCoincidentIndices(pos, selectedVertexIndices);
+
   for (let i = 0; i < pos.count; i++) {
     vPos.fromBufferAttribute(pos, i).applyMatrix4(targetMesh.matrixWorld);
     ptPositions.push(vPos.x, vPos.y, vPos.z);
+    if (expandedSelected.has(i)) {
+      selPositions.push(vPos.x, vPos.y, vPos.z);
+    }
 
     vNorm.fromBufferAttribute(norm, i).transformDirection(targetMesh.matrixWorld).normalize();
     vTip.copy(vPos).addScaledVector(vNorm, normalScale);
@@ -1267,19 +1355,23 @@ function rebuildVertexOverlays() {
   vertexPointsMesh = new THREE.Points(ptsGeo, ptsMat);
   scene.add(vertexPointsMesh);
 
+  if (selPositions.length > 0) {
+    const selGeo = new THREE.BufferGeometry();
+    selGeo.setAttribute('position', new THREE.Float32BufferAttribute(selPositions, 3));
+    const selMat = new THREE.PointsMaterial({
+      color: 0x4cd497,
+      size: 0.22,
+      sizeAttenuation: true
+    });
+    vertexSelectedPointsMesh = new THREE.Points(selGeo, selMat);
+    scene.add(vertexSelectedPointsMesh);
+  }
+
   const normGeo = new THREE.BufferGeometry();
   normGeo.setAttribute('position', new THREE.Float32BufferAttribute(normalLinePositions, 3));
   const normMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
   vertexNormalsLines = new THREE.LineSegments(normGeo, normMat);
   scene.add(vertexNormalsLines);
-
-  if (keepIdx !== null && keepIdx < pos.count) {
-    selectedVertexIndex = keepIdx;
-    syncVertexInputsFromSelected();
-  } else if (pos.count > 0) {
-    selectedVertexIndex = 0;
-    syncVertexInputsFromSelected();
-  }
 }
 
 function setVertexEditMode(enabled) {
@@ -1287,39 +1379,87 @@ function setVertexEditMode(enabled) {
   document.getElementById('btn-vertex-mode').classList.toggle('active', vertexEditMode);
   document.getElementById('vertex-panel').style.display = vertexEditMode ? 'block' : 'none';
   if (vertexEditMode) {
+    if (selectedVertexIndices.size === 0) {
+      const tm = getFirstEditableMesh(selectedItem);
+      if (tm && tm.geometry && tm.geometry.getAttribute('position') && tm.geometry.getAttribute('position').count > 0) {
+        selectedVertexIndices.add(0);
+      }
+    }
     rebuildVertexOverlays();
+    syncVertexInputsFromSelected();
   } else {
+    boxSelectMode = false;
+    document.getElementById('btn-box-select-mode').classList.remove('active');
+    document.getElementById('btn-box-select-mode').textContent = '矩形一括選択: OFF';
     clearVertexOverlays();
   }
   updateHudBadge();
 }
 
 function syncVertexInputsFromSelected() {
-  if (!vertexEditMode || selectedVertexIndex === null || !selectedItem) return;
+  if (!vertexEditMode || !selectedItem) return;
   const targetMesh = getFirstEditableMesh(selectedItem);
   if (!targetMesh) return;
   const pos = targetMesh.geometry.getAttribute('position');
-  if (!pos || selectedVertexIndex >= pos.count) return;
-  document.getElementById('vtx-x').value = pos.getX(selectedVertexIndex).toFixed(3);
-  document.getElementById('vtx-y').value = pos.getY(selectedVertexIndex).toFixed(3);
-  document.getElementById('vtx-z').value = pos.getZ(selectedVertexIndex).toFixed(3);
-  document.getElementById('vertex-index-label').textContent = `#${selectedVertexIndex}`;
+  if (!pos || selectedVertexIndices.size === 0) {
+    document.getElementById('vertex-count-label').textContent = '0個選択';
+    document.getElementById('vtx-x').value = '';
+    document.getElementById('vtx-y').value = '';
+    document.getElementById('vtx-z').value = '';
+    return;
+  }
+
+  let sx = 0, sy = 0, sz = 0, cnt = 0;
+  selectedVertexIndices.forEach((idx) => {
+    if (idx < pos.count) {
+      sx += pos.getX(idx);
+      sy += pos.getY(idx);
+      sz += pos.getZ(idx);
+      cnt++;
+    }
+  });
+  if (cnt > 0) {
+    document.getElementById('vtx-x').value = (sx / cnt).toFixed(3);
+    document.getElementById('vtx-y').value = (sy / cnt).toFixed(3);
+    document.getElementById('vtx-z').value = (sz / cnt).toFixed(3);
+  }
+  document.getElementById('vertex-count-label').textContent = `${selectedVertexIndices.size}個選択 (${activeAxis})`;
 }
 
 function applyVertexInputsToSelected() {
-  if (!vertexEditMode || selectedVertexIndex === null || !selectedItem) return;
+  if (!vertexEditMode || selectedVertexIndices.size === 0 || !selectedItem) return;
   const targetMesh = getFirstEditableMesh(selectedItem);
   if (!targetMesh) return;
   const pos = targetMesh.geometry.getAttribute('position');
-  if (!pos || selectedVertexIndex >= pos.count) return;
+  if (!pos) return;
+
+  let sx = 0, sy = 0, sz = 0, cnt = 0;
+  selectedVertexIndices.forEach((idx) => {
+    if (idx < pos.count) {
+      sx += pos.getX(idx);
+      sy += pos.getY(idx);
+      sz += pos.getZ(idx);
+      cnt++;
+    }
+  });
+  if (cnt === 0) return;
+
+  const curX = sx / cnt;
+  const curY = sy / cnt;
+  const curZ = sz / cnt;
+
+  const targetX = parseFloat(document.getElementById('vtx-x').value);
+  const targetY = parseFloat(document.getElementById('vtx-y').value);
+  const targetZ = parseFloat(document.getElementById('vtx-z').value);
+
+  const rawDx = Number.isFinite(targetX) ? targetX - curX : 0;
+  const rawDy = Number.isFinite(targetY) ? targetY - curY : 0;
+  const rawDz = Number.isFinite(targetZ) ? targetZ - curZ : 0;
+
   saveHistory();
-  const nextVec = new THREE.Vector3(
-    parseFloat(document.getElementById('vtx-x').value) || 0,
-    parseFloat(document.getElementById('vtx-y').value) || 0,
-    parseFloat(document.getElementById('vtx-z').value) || 0
-  );
-  moveCoincidentVertices(targetMesh.geometry, selectedVertexIndex, nextVec);
+  translateSelectedVerticesByLocalDelta(targetMesh.geometry, rawDx, rawDy, rawDz);
   rebuildVertexOverlays();
+  syncVertexInputsFromSelected();
   refreshUI();
 }
 
@@ -1327,29 +1467,69 @@ function applyVertexInputsToSelected() {
   document.getElementById(id).addEventListener('change', applyVertexInputsToSelected);
 });
 
-// WASDによる頂点移動（W/S: 前後Z, A/D: 左右X）
-function nudgeSelectedVertexWASD(dx, dz) {
-  if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
-  if (!vertexEditMode) {
-    setVertexEditMode(true);
-  }
-  const targetMesh = getFirstEditableMesh(selectedItem);
-  if (!targetMesh || !targetMesh.geometry) return;
-  const pos = targetMesh.geometry.getAttribute('position');
-  if (!pos || pos.count === 0) return;
-  if (selectedVertexIndex === null || selectedVertexIndex >= pos.count) {
-    selectedVertexIndex = 0;
-  }
-  saveHistory();
-  const nextVec = new THREE.Vector3(
-    pos.getX(selectedVertexIndex) + dx,
-    pos.getY(selectedVertexIndex),
-    pos.getZ(selectedVertexIndex) + dz
-  );
-  moveCoincidentVertices(targetMesh.geometry, selectedVertexIndex, nextVec);
+document.querySelectorAll('button[data-axis]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeAxis = btn.dataset.axis;
+    document.querySelectorAll('button[data-axis]').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+    syncVertexInputsFromSelected();
+    updateHudBadge();
+  });
+});
+
+document.getElementById('btn-box-select-mode').addEventListener('click', (e) => {
+  boxSelectMode = !boxSelectMode;
+  e.currentTarget.classList.toggle('active', boxSelectMode);
+  e.currentTarget.textContent = `矩形一括選択: ${boxSelectMode ? 'ON' : 'OFF'}`;
+  updateHudBadge();
+});
+
+document.getElementById('btn-select-all-vtx').addEventListener('click', () => {
+  if (!vertexEditMode || !selectedItem) return;
+  const tm = getFirstEditableMesh(selectedItem);
+  if (!tm || !tm.geometry) return;
+  const pos = tm.geometry.getAttribute('position');
+  if (!pos) return;
+  selectedVertexIndices.clear();
+  for (let i = 0; i < pos.count; i++) selectedVertexIndices.add(i);
   rebuildVertexOverlays();
   syncVertexInputsFromSelected();
-  refreshUI();
+});
+
+document.getElementById('btn-clear-vtx').addEventListener('click', () => {
+  selectedVertexIndices.clear();
+  rebuildVertexOverlays();
+  syncVertexInputsFromSelected();
+});
+
+function selectVerticesInScreenBox(minX, minY, maxX, maxY, additive = false) {
+  if (!selectedItem) return;
+  const tm = getFirstEditableMesh(selectedItem);
+  if (!tm || !tm.geometry) return;
+  const pos = tm.geometry.getAttribute('position');
+  if (!pos) return;
+
+  tm.updateWorldMatrix(true, true);
+  activeCamera.updateMatrixWorld();
+
+  if (!additive) {
+    selectedVertexIndices.clear();
+  }
+
+  const v = new THREE.Vector3();
+  const rect = canvas.getBoundingClientRect();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(tm.matrixWorld).project(activeCamera);
+    if (v.z < -1 || v.z > 1) continue;
+    const sx = (v.x * 0.5 + 0.5) * rect.width + rect.left;
+    const sy = (-v.y * 0.5 + 0.5) * rect.height + rect.top;
+    if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
+      selectedVertexIndices.add(i);
+    }
+  }
+  rebuildVertexOverlays();
+  syncVertexInputsFromSelected();
 }
 
 function saveHistory() {
@@ -1439,7 +1619,10 @@ function undo() {
     }
   });
 
-  if (vertexEditMode) rebuildVertexOverlays();
+  if (vertexEditMode) {
+    rebuildVertexOverlays();
+    syncVertexInputsFromSelected();
+  }
   refreshUI();
 }
 
@@ -1451,6 +1634,7 @@ function clearScene() {
   }
   editableItems.length = 0;
   selectedItem = null;
+  selectedVertexIndices.clear();
   setVertexEditMode(false);
   switchCameraTo(null);
   refreshUI();
@@ -1490,6 +1674,7 @@ function deleteItem(item) {
   if (item.parent) item.parent.remove(item);
   if (selectedItem === item) {
     selectedItem = null;
+    selectedVertexIndices.clear();
     setVertexEditMode(false);
   }
   if (activeCamera !== mainCamera && item.userData.cameraRef === activeCamera) {
@@ -1498,12 +1683,32 @@ function deleteItem(item) {
   refreshUI();
 }
 
+function renameSelectedItem() {
+  if (!selectedItem) return;
+  const current = selectedItem.userData.partName || '';
+  const nextName = window.prompt('新しい名称を入力してください:', current);
+  if (nextName !== null && nextName.trim() !== '') {
+    saveHistory();
+    selectedItem.userData.partName = nextName.trim();
+    refreshUI();
+  } else {
+    propName.focus();
+    propName.select();
+  }
+}
+
 function selectItem(item) {
   selectedItem = item || null;
+  selectedVertexIndices.clear();
   if (vertexEditMode && (!selectedItem || selectedItem.userData.kind !== 'mesh')) {
     setVertexEditMode(false);
   } else if (vertexEditMode) {
+    const tm = getFirstEditableMesh(selectedItem);
+    if (tm && tm.geometry && tm.geometry.getAttribute('position') && tm.geometry.getAttribute('position').count > 0) {
+      selectedVertexIndices.add(0);
+    }
     rebuildVertexOverlays();
+    syncVertexInputsFromSelected();
   }
   refreshUI();
 }
@@ -1512,9 +1717,10 @@ function updateHudBadge() {
   const hud = document.getElementById('hud-badge');
   const camName = activeCamera === mainCamera ? 'MainCamera' : 'CustomCamera';
   if (vertexEditMode && selectedItem) {
-    hud.innerHTML = `モード: <strong>頂点編集（WASD移動・法線表示）</strong>｜対象: <strong>${selectedItem.userData.partName}</strong>｜カメラ: ${camName}`;
+    const selModeText = boxSelectMode ? '矩形一括選択ON' : 'Shift+ドラッグで一括選択';
+    hud.innerHTML = `モード: <strong>頂点編集 (${activeAxis}軸)</strong>｜${selModeText}｜対象: <strong>${selectedItem.userData.partName}</strong>`;
   } else {
-    hud.innerHTML = `モード: <strong>直接タッチ選択</strong>｜WASD: 頂点編集 ｜ Del: 削除 ｜ Tab: 戻る ｜ Space: 名称`;
+    hud.innerHTML = `モード: <strong>${meshDragMoveEnabled ? `直接選択＆メッシュ移動 (${activeAxis}軸)` : '直接タッチ選択'}</strong>｜カメラ: <strong>${camName}</strong>`;
   }
 }
 
@@ -1784,6 +1990,9 @@ function bindMeshAndTransformEvents() {
     selectedItem.visible = propVisible.checked;
     refreshUI();
   });
+  document.getElementById('btn-delete-selected').addEventListener('click', () => {
+    if (selectedItem) deleteItem(selectedItem);
+  });
 
   const applyPos = () => {
     if (!selectedItem) return;
@@ -1867,6 +2076,14 @@ document.getElementById('btn-clear').addEventListener('click', clearScene);
 document.getElementById('btn-export-obj').addEventListener('click', exportOBJ);
 document.getElementById('btn-export-json').addEventListener('click', exportJSON);
 
+const btnMoveMode = document.getElementById('btn-move-mode');
+btnMoveMode.addEventListener('click', () => {
+  meshDragMoveEnabled = !meshDragMoveEnabled;
+  btnMoveMode.classList.toggle('active', meshDragMoveEnabled);
+  btnMoveMode.textContent = `メッシュドラッグ移動: ${meshDragMoveEnabled ? 'ON' : 'OFF'}`;
+  updateHudBadge();
+});
+
 document.getElementById('btn-vertex-mode').addEventListener('click', () => {
   setVertexEditMode(!vertexEditMode);
 });
@@ -1901,48 +2118,9 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   scene.background = new THREE.Color(isLight ? 0xdce4ee : 0x101318);
 });
 
-const guideSteps = [
-  {
-    title: 'STEP 1/5: 直接タッチ選択',
-    text: 'ビューポート上のメッシュやパーツを直接タップ/クリックすると即座に選択されます。選択中は緑色の枠（BoxHelper）で対象が明確に表示されます。'
-  },
-  {
-    title: 'STEP 2/5: WASDで頂点編集',
-    text: 'メッシュを選んでW/A/S/Dを押すと頂点編集モードになり、頂点を移動できます。Tabで一つ戻る、Deleteで削除、Spaceで名称編集が可能です。'
-  },
-  {
-    title: 'STEP 3/5: 辺分割・パーツ分割',
-    text: '「分割数」に2〜8の数字を入れて「辺を分割」を押すと細分化でき、複数メッシュを持つパーツは「選択メッシュをパーツ分割」で切り離せます。'
-  },
-  {
-    title: 'STEP 4/5: ミラー・鏡面・ガラス',
-    text: '「ミラー複製 (X軸)」や「左右対称適用」で対称パーツを作れ、マテリアルプリセットで「鏡面」や「ガラス」にもワンクリックで変更できます。'
-  },
-  {
-    title: 'STEP 5/5: ライト・カメラの追加と書き出し',
-    text: '上部の「+ Light」「+ Camera」で照明や別視点を追加でき、完成後は「Export OBJ」や「Export JSON」で保存できます。'
-  }
-];
-let guideIdx = 0;
-const guideTitleEl = document.getElementById('guide-step-title');
-const guideTextEl = document.getElementById('guide-step-text');
-function renderGuide() {
-  guideTitleEl.textContent = guideSteps[guideIdx].title;
-  guideTextEl.textContent = guideSteps[guideIdx].text;
-}
-document.getElementById('btn-prev-guide').addEventListener('click', () => {
-  guideIdx = (guideIdx - 1 + guideSteps.length) % guideSteps.length;
-  renderGuide();
-});
-document.getElementById('btn-next-guide').addEventListener('click', () => {
-  guideIdx = (guideIdx + 1) % guideSteps.length;
-  renderGuide();
-});
-
-// グローバルキーボード操作（WASD: 頂点編集, Delete: メッシュ削除, Tab: 一つ戻る, Space: 名称）
 window.addEventListener('keydown', (e) => {
-  const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-  const isTyping = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
   if (e.key === 'Tab') {
     e.preventDefault();
@@ -1950,36 +2128,36 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (isTyping) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (selectedItem) renameSelectedItem();
+    return;
+  }
 
-  const key = e.key.toLowerCase();
-  const step = 0.08;
-
-  if (key === 'w') {
-    e.preventDefault();
-    nudgeSelectedVertexWASD(0, step);
-  } else if (key === 's') {
-    e.preventDefault();
-    nudgeSelectedVertexWASD(0, -step);
-  } else if (key === 'a') {
-    e.preventDefault();
-    nudgeSelectedVertexWASD(-step, 0);
-  } else if (key === 'd') {
-    e.preventDefault();
-    nudgeSelectedVertexWASD(step, 0);
-  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
     if (selectedItem) {
       e.preventDefault();
       deleteItem(selectedItem);
     }
-  } else if (e.code === 'Space' || e.key === ' ') {
+    return;
+  }
+
+  const key = e.key.toLowerCase();
+  const step = e.shiftKey ? 0.25 : 0.08;
+  let dx = 0, dy = 0, dz = 0;
+  if (key === 'w') dz = -step;
+  if (key === 's') dz = step;
+  if (key === 'a') dx = -step;
+  if (key === 'd') dx = step;
+  if (key === 'q') dy = -step;
+  if (key === 'e') dy = step;
+
+  if (dx !== 0 || dy !== 0 || dz !== 0) {
     e.preventDefault();
-    if (!selectedItem && editableItems.length > 0) {
-      selectItem(editableItems[0]);
-    }
-    if (selectedItem) {
-      propName.focus();
-      propName.select();
+    if (vertexEditMode && selectedVertexIndices.size > 0) {
+      nudgeSelectedVertex(dx, dy, dz);
+    } else if (selectedItem) {
+      nudgeSelectedItem(dx, dy, dz);
     }
   }
 });
@@ -1998,44 +2176,135 @@ function setPointerFromEvent(e) {
 canvas.addEventListener('pointerdown', (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
   setPointerFromEvent(e);
+  raycaster.setFromCamera(pointer, activeCamera);
 
-  if (vertexEditMode && vertexPointsMesh && selectedItem) {
-    raycaster.setFromCamera(pointer, activeCamera);
-    const ptHits = raycaster.intersectObject(vertexPointsMesh, false);
-    if (ptHits.length > 0) {
-      selectedVertexIndex = ptHits[0].index;
-      syncVertexInputsFromSelected();
+  if (vertexEditMode && selectedItem) {
+    const ptHits = vertexPointsMesh ? raycaster.intersectObject(vertexPointsMesh, false) : [];
+    if (ptHits.length > 0 && !e.shiftKey && !boxSelectMode) {
+      const hitIdx = ptHits[0].index;
+      if (!selectedVertexIndices.has(hitIdx)) {
+        selectedVertexIndices.clear();
+        selectedVertexIndices.add(hitIdx);
+        rebuildVertexOverlays();
+        syncVertexInputsFromSelected();
+      }
       isDraggingVertex = true;
       controls.enabled = false;
 
       const camDir = new THREE.Vector3();
       activeCamera.getWorldDirection(camDir);
       vertexDragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), ptHits[0].point);
+      vertexDragPrevWorld.copy(ptHits[0].point);
       saveHistory();
       return;
+    }
+
+    if (e.shiftKey || boxSelectMode) {
+      isMarqueeSelecting = true;
+      controls.enabled = false;
+      const wRect = wrap.getBoundingClientRect();
+      marqueeStart = { x: e.clientX - wRect.left, y: e.clientY - wRect.top };
+      marqueeBox.style.display = 'block';
+      marqueeBox.style.left = `${marqueeStart.x}px`;
+      marqueeBox.style.top = `${marqueeStart.y}px`;
+      marqueeBox.style.width = '0px';
+      marqueeBox.style.height = '0px';
+      return;
+    }
+  }
+
+  if (meshDragMoveEnabled && !vertexEditMode && selectedItem) {
+    const selHits = raycaster.intersectObject(selectedItem, true);
+    if (selHits.length > 0) {
+      isDraggingMesh = true;
+      controls.enabled = false;
+      const camDir = new THREE.Vector3();
+      activeCamera.getWorldDirection(camDir);
+      meshDragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), selHits[0].point);
+      meshDragOffset.copy(selectedItem.position).sub(selHits[0].point);
+      saveHistory();
     }
   }
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingVertex || selectedVertexIndex === null || !selectedItem) return;
-  setPointerFromEvent(e);
-  raycaster.setFromCamera(pointer, activeCamera);
-  if (raycaster.ray.intersectPlane(vertexDragPlane, vertexDragIntersect)) {
-    const targetMesh = getFirstEditableMesh(selectedItem);
-    if (!targetMesh) return;
-    targetMesh.updateWorldMatrix(true, true);
-    const localPt = vertexDragIntersect.clone().applyMatrix4(targetMesh.matrixWorld.clone().invert());
-    moveCoincidentVertices(targetMesh.geometry, selectedVertexIndex, localPt);
-    rebuildVertexOverlays();
-    syncVertexInputsFromSelected();
-    refreshUI();
+  if (isMarqueeSelecting) {
+    const wRect = wrap.getBoundingClientRect();
+    const curX = e.clientX - wRect.left;
+    const curY = e.clientY - wRect.top;
+    const left = Math.min(marqueeStart.x, curX);
+    const top = Math.min(marqueeStart.y, curY);
+    const width = Math.abs(curX - marqueeStart.x);
+    const height = Math.abs(curY - marqueeStart.y);
+    marqueeBox.style.left = `${left}px`;
+    marqueeBox.style.top = `${top}px`;
+    marqueeBox.style.width = `${width}px`;
+    marqueeBox.style.height = `${height}px`;
+    return;
+  }
+
+  if (isDraggingVertex && selectedVertexIndices.size > 0 && selectedItem) {
+    setPointerFromEvent(e);
+    raycaster.setFromCamera(pointer, activeCamera);
+    if (raycaster.ray.intersectPlane(vertexDragPlane, vertexDragIntersect)) {
+      const worldDelta = vertexDragIntersect.clone().sub(vertexDragPrevWorld);
+      vertexDragPrevWorld.copy(vertexDragIntersect);
+
+      const targetMesh = getFirstEditableMesh(selectedItem);
+      if (!targetMesh) return;
+      targetMesh.updateWorldMatrix(true, true);
+      const invMat = targetMesh.matrixWorld.clone().invert();
+      const originLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(invMat);
+      const deltaLocal = worldDelta.clone().applyMatrix4(invMat).sub(originLocal);
+
+      translateSelectedVerticesByLocalDelta(targetMesh.geometry, deltaLocal.x, deltaLocal.y, deltaLocal.z);
+      rebuildVertexOverlays();
+      syncVertexInputsFromSelected();
+      refreshUI();
+    }
+    return;
+  }
+
+  if (isDraggingMesh && selectedItem) {
+    setPointerFromEvent(e);
+    raycaster.setFromCamera(pointer, activeCamera);
+    if (raycaster.ray.intersectPlane(meshDragPlane, meshDragIntersect)) {
+      const nextPos = meshDragIntersect.clone().add(meshDragOffset);
+      const dx = nextPos.x - selectedItem.position.x;
+      const dy = nextPos.y - selectedItem.position.y;
+      const dz = nextPos.z - selectedItem.position.z;
+      const filtered = applyAxisFilterDelta(dx, dy, dz);
+      selectedItem.position.x += filtered.dx;
+      selectedItem.position.y += filtered.dy;
+      selectedItem.position.z += filtered.dz;
+      if (vertexEditMode) rebuildVertexOverlays();
+      refreshUI();
+    }
   }
 });
 
 canvas.addEventListener('pointerup', (e) => {
+  if (isMarqueeSelecting) {
+    isMarqueeSelecting = false;
+    controls.enabled = true;
+    marqueeBox.style.display = 'none';
+    const minX = Math.min(pointerDownPos.x, e.clientX);
+    const maxX = Math.max(pointerDownPos.x, e.clientX);
+    const minY = Math.min(pointerDownPos.y, e.clientY);
+    const maxY = Math.max(pointerDownPos.y, e.clientY);
+    if (Math.hypot(maxX - minX, maxY - minY) > 4) {
+      selectVerticesInScreenBox(minX, minY, maxX, maxY, e.metaKey || e.ctrlKey);
+    }
+    return;
+  }
+
   if (isDraggingVertex) {
     isDraggingVertex = false;
+    controls.enabled = true;
+    return;
+  }
+  if (isDraggingMesh) {
+    isDraggingMesh = false;
     controls.enabled = true;
     return;
   }
@@ -2050,7 +2319,15 @@ canvas.addEventListener('pointerup', (e) => {
   if (vertexEditMode && vertexPointsMesh) {
     const ptHits = raycaster.intersectObject(vertexPointsMesh, false);
     if (ptHits.length > 0) {
-      selectedVertexIndex = ptHits[0].index;
+      const hitIdx = ptHits[0].index;
+      if (e.shiftKey) {
+        if (selectedVertexIndices.has(hitIdx)) selectedVertexIndices.delete(hitIdx);
+        else selectedVertexIndices.add(hitIdx);
+      } else {
+        selectedVertexIndices.clear();
+        selectedVertexIndices.add(hitIdx);
+      }
+      rebuildVertexOverlays();
       syncVertexInputsFromSelected();
       return;
     }
@@ -2085,7 +2362,6 @@ window.addEventListener('resize', () => {
 });
 
 buildInitialBike();
-renderGuide();
 refreshUI();
 
 function animate() {
