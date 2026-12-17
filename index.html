@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio — Clean Vertex & Split Editor</title>
+<title>Afoli 3D Bike Studio — Split & Vertex Editor</title>
 <style>
   html, body {
     margin: 0;
@@ -377,7 +377,7 @@
   <header>
     <div class="brand">
       <span>AFOLI 3D STUDIO</span>
-      <span class="badge">VERTEX • MIRROR • SPLIT</span>
+      <span class="badge">SPLIT • VERTEX • MIRROR</span>
     </div>
     <div class="toolbar" id="toolbar">
       <button data-add="cube">+ Cube</button>
@@ -421,7 +421,7 @@
       <div class="panel-title">プロパティインスペクター</div>
 
       <div class="prop-section">
-        <h4>編集モード・ミラー・辺分割</h4>
+        <h4>分割・頂点編集・ミラー</h4>
         <div class="btn-row" style="margin-bottom:8px;">
           <button id="btn-vertex-mode">頂点編集 (法線表示)</button>
         </div>
@@ -433,6 +433,9 @@
           <label>分割数 (辺)</label>
           <input type="number" id="split-count" min="2" max="8" step="1" value="2">
           <button id="btn-subdivide">辺を分割</button>
+        </div>
+        <div class="btn-row">
+          <button id="btn-separate-meshes">選択メッシュをパーツ分割</button>
         </div>
       </div>
 
@@ -1053,7 +1056,7 @@ function mirrorApplySymmetryX() {
   refreshUI();
 }
 
-// 辺の分割（三角形格子を正しく分割し、共有頂点を溶接してメッシュ崩壊を防ぐ）
+// 辺の分割（数値指定で細分化）
 function subdivideGeometryGrid(geometry, splits) {
   const src = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   const posAttr = src.getAttribute('position');
@@ -1064,7 +1067,6 @@ function subdivideGeometryGrid(geometry, splits) {
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
 
-  // 正確な重心座標格子で三角形を分割
   const gridPoint = (i, j) => {
     const wA = (splits - i - j) / splits;
     const wB = i / splits;
@@ -1103,7 +1105,7 @@ function subdivideGeometryGrid(geometry, splits) {
 
 function subdivideSelectedEdges() {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh') return;
-  const splits = Math.max(2, Math.min(6, parseInt(document.getElementById('split-count').value, 10) || 2));
+  const splits = Math.max(2, Math.min(8, parseInt(document.getElementById('split-count').value, 10) || 2));
   saveHistory();
 
   selectedItem.traverse((child) => {
@@ -1119,7 +1121,35 @@ function subdivideSelectedEdges() {
   refreshUI();
 }
 
-// 同一座標の頂点グループを取得（頂点移動時に共有頂点が一緒に動くようにする）
+// 選択グループ内の子メッシュを独立パーツとして分割
+function separateSelectedMeshes() {
+  if (!selectedItem || selectedItem.userData.kind !== 'mesh' || selectedItem.isMesh) return;
+  const childMeshes = [];
+  selectedItem.traverse((c) => {
+    if (c.isMesh) childMeshes.push(c);
+  });
+  if (childMeshes.length <= 1) return;
+
+  saveHistory();
+  selectedItem.updateWorldMatrix(true, true);
+  const baseName = selectedItem.userData.partName;
+
+  childMeshes.slice(1).forEach((mesh, idx) => {
+    if (mesh.parent) mesh.parent.remove(mesh);
+    const worldPos = new THREE.Vector3();
+    const worldQuat = new THREE.Quaternion();
+    const worldScale = new THREE.Vector3();
+    mesh.matrixWorld.decompose(worldPos, worldQuat, worldScale);
+
+    mesh.position.copy(worldPos);
+    mesh.quaternion.copy(worldQuat);
+    mesh.scale.copy(worldScale);
+    registerItem(mesh, `${baseName}_part_${idx + 2}`, 'mesh', selectedItem.userData.shadingMode || 'solid');
+  });
+
+  refreshUI();
+}
+
 function findCoincidentVertexIndices(posAttr, index) {
   const targetX = posAttr.getX(index);
   const targetY = posAttr.getY(index);
@@ -1788,6 +1818,7 @@ document.getElementById('btn-vertex-mode').addEventListener('click', () => {
 document.getElementById('btn-mirror-x').addEventListener('click', mirrorDuplicateX);
 document.getElementById('btn-mirror-apply').addEventListener('click', mirrorApplySymmetryX);
 document.getElementById('btn-subdivide').addEventListener('click', subdivideSelectedEdges);
+document.getElementById('btn-separate-meshes').addEventListener('click', separateSelectedMeshes);
 
 const btnGrid = document.getElementById('btn-grid');
 btnGrid.addEventListener('click', () => {
@@ -1825,8 +1856,8 @@ const guideSteps = [
     text: 'パーツを選び、「分割数」に2〜8の数字を入れて「辺を分割」を押すと、面が裂けずに細かな頂点を増やせます。'
   },
   {
-    title: 'STEP 3/5: 頂点編集と頂点法線表示',
-    text: '「頂点編集 (法線表示)」をONにすると、黄色の頂点と水色の頂点法線が表示されます。共有頂点も自動で連動して滑らかに動きます。'
+    title: 'STEP 3/5: パーツ分割と頂点編集',
+    text: '複数メッシュを持つパーツは「選択メッシュをパーツ分割」で個別に切り離せます。「頂点編集 (法線表示)」で頂点と法線を確認しながら形状を調整しましょう。'
   },
   {
     title: 'STEP 4/5: ミラー・鏡面・ガラス',
