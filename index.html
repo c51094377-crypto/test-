@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio — Axis Lock & Batch Vertex Select</title>
+<title>Afoli 3D Bike Studio — GLB Import & Export</title>
 <style>
   html, body {
     margin: 0;
@@ -284,12 +284,6 @@
   .btn-row button {
     flex: 1;
   }
-  .shortcut-note {
-    font-size: 10px;
-    color: #9fb0c4;
-    line-height: 1.5;
-    margin-top: 4px;
-  }
   footer.statusbar {
     height: 28px;
     background: #1c2129;
@@ -392,7 +386,7 @@
   <header>
     <div class="brand">
       <span>AFOLI 3D STUDIO</span>
-      <span class="badge">AXIS LOCK • BATCH VERTEX • WASD</span>
+      <span class="badge">GLB IN/OUT • AXIS • WASD</span>
     </div>
     <div class="toolbar" id="toolbar">
       <button data-add="cube">+ Cube</button>
@@ -403,6 +397,9 @@
       <button data-add="octahedron">+ Octahedron</button>
       <button id="btn-add-light">+ Light</button>
       <button id="btn-add-camera">+ Camera</button>
+      <button id="btn-import-glb">Import GLB</button>
+      <button id="btn-export-glb">Export GLB</button>
+      <input type="file" id="glb-file-input" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" style="display:none;">
       <button id="btn-undo">Undo (Tab)</button>
       <button id="btn-clear" class="danger">Clear Scene</button>
       <button id="btn-export-obj">Export OBJ</button>
@@ -417,6 +414,7 @@
       <div class="guide-box">
         <div class="guide-step">操作ショートカット</div>
         <div>
+          ・<strong>Import / Export GLB</strong>: GLB読み込み・書き出し<br>
           ・<strong>WASD / QE</strong>: 頂点/メッシュ移動<br>
           ・<strong>Shift+ドラッグ</strong>: 頂点矩形一括選択<br>
           ・<strong>Delete / Backspace</strong>: 選択メッシュ削除<br>
@@ -610,6 +608,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
 const canvas = document.getElementById('viewport');
 const wrap = document.getElementById('viewport-wrap');
@@ -684,7 +684,7 @@ let boxSelectMode = false;
 let isMarqueeSelecting = false;
 let marqueeStart = { x: 0, y: 0 };
 
-let activeAxis = 'XYZ'; // 'XYZ' | 'X' | 'Y' | 'Z'
+let activeAxis = 'XYZ';
 let selectedVertexIndices = new Set();
 let isDraggingVertex = false;
 const vertexDragPlane = new THREE.Plane();
@@ -992,6 +992,104 @@ function buildInitialBike() {
   tailLamp.position.set(0, 8.15, -9.48);
   rearGroup.add(tailLamp);
   registerItem(rearGroup, 'RearCarrier_Lights', 'mesh');
+}
+
+// GLB 読み込み & 書き出し
+const gltfLoader = new GLTFLoader();
+const gltfExporter = new GLTFExporter();
+const glbFileInput = document.getElementById('glb-file-input');
+
+function importGLBFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const arrayBuffer = ev.target.result;
+    gltfLoader.parse(
+      arrayBuffer,
+      '',
+      (gltf) => {
+        saveHistory();
+        const root = gltf.scene || new THREE.Group();
+        const baseName = file.name.replace(/\.(glb|gltf)$/i, '') || 'Imported_GLB';
+        const meshes = [];
+        root.traverse((child) => {
+          if (child.isMesh) {
+            if (!child.geometry.getAttribute('normal')) {
+              child.geometry.computeVertexNormals();
+            }
+            meshes.push(child);
+          }
+        });
+
+        let importedItem;
+        if (meshes.length === 1 && meshes[0] === root) {
+          importedItem = registerItem(root, baseName, 'mesh');
+        } else {
+          const container = new THREE.Group();
+          container.add(root);
+          importedItem = registerItem(container, baseName, 'mesh');
+        }
+
+        // 大きすぎる/小さすぎるGLBをビューポートに収まりやすいスケールへ自動調整
+        const box = new THREE.Box3().setFromObject(importedItem);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        if (maxDim > 0 && (maxDim < 0.5 || maxDim > 25)) {
+          const s = 6.0 / maxDim;
+          importedItem.scale.multiplyScalar(s);
+        }
+
+        selectItem(importedItem);
+        refreshUI();
+      },
+      (err) => {
+        console.error('GLB parse error:', err);
+        window.alert('GLBファイルの読み込みに失敗しました。');
+      }
+    );
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function exportGLB() {
+  const exportRoot = new THREE.Group();
+  exportRoot.name = 'Afoli_GLB_Export';
+
+  editableItems.forEach((item) => {
+    if (!item.visible || item.userData.kind !== 'mesh') return;
+    item.updateWorldMatrix(true, true);
+    const cloned = item.clone(true);
+    cloned.traverse((c) => {
+      if (c.isMesh && c.material && Array.isArray(c.material)) {
+        c.material = c.material[0];
+      }
+    });
+    exportRoot.add(cloned);
+  });
+
+  gltfExporter.parse(
+    exportRoot,
+    (result) => {
+      if (result instanceof ArrayBuffer) {
+        const blob = new Blob([result], { type: 'model/gltf-binary' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'afoli_bike_exported.glb';
+        a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        const jsonStr = JSON.stringify(result, null, 2);
+        downloadFile('afoli_bike_exported.gltf', jsonStr, 'model/gltf+json');
+      }
+    },
+    (err) => {
+      console.error('GLB export error:', err);
+      window.alert('GLBの書き出しに失敗しました。');
+    },
+    { binary: true }
+  );
 }
 
 let primCounter = 1;
@@ -1318,7 +1416,7 @@ function rebuildVertexOverlays() {
 
   targetMesh.updateWorldMatrix(true, true);
   const geo = targetMesh.geometry;
-  geo.computeVertexNormals();
+  if (!geo.getAttribute('normal')) geo.computeVertexNormals();
   const pos = geo.getAttribute('position');
   const norm = geo.getAttribute('normal');
   if (!pos || !norm) return;
@@ -1535,7 +1633,7 @@ function selectVerticesInScreenBox(minX, minY, maxX, maxY, additive = false) {
 function saveHistory() {
   const snapshot = editableItems.map((item) => {
     const fm = getFirstEditableMesh(item);
-    const mat = fm ? fm.material : null;
+    const mat = fm && !Array.isArray(fm.material) ? fm.material : null;
     const posArr = fm && fm.geometry && fm.geometry.getAttribute('position')
       ? Array.from(fm.geometry.getAttribute('position').array)
       : null;
@@ -1564,20 +1662,22 @@ function applyMaterialProps(item, { color, roughness, metalness, opacity, shadin
   const isGlass = opacity < 0.999;
   item.traverse((child) => {
     if (child.isMesh && child.material) {
-      const mat = child.material;
-      if (color && mat.color) mat.color.set(color);
-      if (typeof roughness === 'number') mat.roughness = roughness;
-      if (typeof metalness === 'number') mat.metalness = metalness;
-      if (typeof opacity === 'number') {
-        mat.opacity = opacity;
-        mat.transparent = isGlass;
-        if ('transmission' in mat) mat.transmission = isGlass ? 0.65 : 0.0;
-        if ('thickness' in mat) mat.thickness = isGlass ? 0.6 : 0.0;
-        mat.side = isGlass ? THREE.DoubleSide : THREE.FrontSide;
-      }
-      mat.wireframe = shadingMode === 'wireframe';
-      mat.flatShading = shadingMode === 'flat';
-      mat.needsUpdate = true;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      mats.forEach((mat) => {
+        if (color && mat.color) mat.color.set(color);
+        if (typeof roughness === 'number' && 'roughness' in mat) mat.roughness = roughness;
+        if (typeof metalness === 'number' && 'metalness' in mat) mat.metalness = metalness;
+        if (typeof opacity === 'number') {
+          mat.opacity = opacity;
+          mat.transparent = isGlass;
+          if ('transmission' in mat) mat.transmission = isGlass ? 0.65 : 0.0;
+          if ('thickness' in mat) mat.thickness = isGlass ? 0.6 : 0.0;
+          mat.side = isGlass ? THREE.DoubleSide : THREE.FrontSide;
+        }
+        mat.wireframe = shadingMode === 'wireframe';
+        if ('flatShading' in mat) mat.flatShading = shadingMode === 'flat';
+        mat.needsUpdate = true;
+      });
     }
   });
 }
@@ -1655,7 +1755,7 @@ function duplicateItem(item) {
     clone.traverse((child) => {
       if (child.isMesh) {
         child.geometry = child.geometry.clone();
-        child.material = child.material.clone();
+        child.material = Array.isArray(child.material) ? child.material.map((m) => m.clone()) : child.material.clone();
         child.userData.ownerItem = clone;
       }
     });
@@ -1793,7 +1893,7 @@ function exportJSON() {
     studio: 'Afoli 3D Bike Studio',
     items: editableItems.map((item) => {
       const fm = getFirstEditableMesh(item);
-      const mat = fm ? fm.material : null;
+      const mat = fm && !Array.isArray(fm.material) ? fm.material : null;
       return {
         name: item.userData.partName,
         kind: item.userData.kind,
@@ -1923,7 +2023,7 @@ function refreshUI() {
 
     if (kind === 'mesh') {
       const fm = getFirstEditableMesh(selectedItem);
-      const mat = fm ? fm.material : null;
+      const mat = fm && !Array.isArray(fm.material) ? fm.material : null;
       if (mat && mat.color) {
         propColor.value = '#' + mat.color.getHexString();
         propRoughness.value = mat.roughness ?? 0.5;
@@ -2071,6 +2171,13 @@ document.querySelectorAll('button[data-add]').forEach((btn) => {
 });
 document.getElementById('btn-add-light').addEventListener('click', addLight);
 document.getElementById('btn-add-camera').addEventListener('click', addCamera);
+document.getElementById('btn-import-glb').addEventListener('click', () => glbFileInput.click());
+glbFileInput.addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) importGLBFile(f);
+  e.target.value = '';
+});
+document.getElementById('btn-export-glb').addEventListener('click', exportGLB);
 document.getElementById('btn-undo').addEventListener('click', undo);
 document.getElementById('btn-clear').addEventListener('click', clearScene);
 document.getElementById('btn-export-obj').addEventListener('click', exportOBJ);
