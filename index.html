@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>Afoli 3D Bike Studio — GLB Import & Export</title>
+<title>Afoli 3D Bike Studio — Group Mesh & GLB In/Out</title>
 <style>
   html, body {
     margin: 0;
@@ -386,7 +386,7 @@
   <header>
     <div class="brand">
       <span>AFOLI 3D STUDIO</span>
-      <span class="badge">GLB IN/OUT • AXIS • WASD</span>
+      <span class="badge">GROUP MESH • GLB IN/OUT</span>
     </div>
     <div class="toolbar" id="toolbar">
       <button data-add="cube">+ Cube</button>
@@ -415,6 +415,7 @@
         <div class="guide-step">操作ショートカット</div>
         <div>
           ・<strong>Import / Export GLB</strong>: GLB読み込み・書き出し<br>
+          ・<strong>グループ全メッシュ対応</strong>: 頂点/法線/選択/移動<br>
           ・<strong>WASD / QE</strong>: 頂点/メッシュ移動<br>
           ・<strong>Shift+ドラッグ</strong>: 頂点矩形一括選択<br>
           ・<strong>Delete / Backspace</strong>: 選択メッシュ削除<br>
@@ -476,7 +477,7 @@
         </div>
 
         <div style="font-size:10px; color:#a8c5b5; margin-bottom:6px;">
-          クリックで頂点選択、Shift+ドラッグ（または矩形一括選択ON）で複数頂点を一括選択し、ドラッグまたはWASDで一括移動できます。
+          グループ内の全メッシュの頂点・法線を表示します。クリック/Shift+ドラッグ/WASDで一括編集できます。
         </div>
 
         <div class="xyz-grid">
@@ -679,13 +680,14 @@ const meshDragOffset = new THREE.Vector3();
 let vertexPointsMesh = null;
 let vertexSelectedPointsMesh = null;
 let vertexNormalsLines = null;
+let vertexEntries = []; // { mesh, localIndex }
 let vertexEditMode = false;
 let boxSelectMode = false;
 let isMarqueeSelecting = false;
 let marqueeStart = { x: 0, y: 0 };
 
 let activeAxis = 'XYZ';
-let selectedVertexIndices = new Set();
+let selectedGlobalVertexIndices = new Set();
 let isDraggingVertex = false;
 const vertexDragPlane = new THREE.Plane();
 const vertexDragIntersect = new THREE.Vector3();
@@ -743,6 +745,15 @@ function registerItem(obj, name, kind = 'mesh', shadingMode = 'solid') {
   }
   editableItems.push(obj);
   return obj;
+}
+
+function getAllMeshesInItem(item) {
+  if (!item || item.userData.kind !== 'mesh') return [];
+  const meshes = [];
+  item.traverse((c) => {
+    if (c.isMesh && c.visible && c.geometry) meshes.push(c);
+  });
+  return meshes;
 }
 
 function createOffroadWheel(name, radius, width, zPos, yPos) {
@@ -994,7 +1005,6 @@ function buildInitialBike() {
   registerItem(rearGroup, 'RearCarrier_Lights', 'mesh');
 }
 
-// GLB 読み込み & 書き出し
 const gltfLoader = new GLTFLoader();
 const gltfExporter = new GLTFExporter();
 const glbFileInput = document.getElementById('glb-file-input');
@@ -1030,7 +1040,6 @@ function importGLBFile(file) {
           importedItem = registerItem(container, baseName, 'mesh');
         }
 
-        // 大きすぎる/小さすぎるGLBをビューポートに収まりやすいスケールへ自動調整
         const box = new THREE.Box3().setFromObject(importedItem);
         const size = new THREE.Vector3();
         box.getSize(size);
@@ -1205,6 +1214,7 @@ function mirrorApplySymmetryX() {
   mirrorHalf.rotation.y = -selectedItem.rotation.y * 2;
   mirrorHalf.rotation.z = -selectedItem.rotation.z * 2;
   selectedItem.add(mirrorHalf);
+  if (vertexEditMode) rebuildVertexOverlays();
   refreshUI();
 }
 
@@ -1259,14 +1269,13 @@ function subdivideSelectedEdges() {
   const splits = Math.max(2, Math.min(8, parseInt(document.getElementById('split-count').value, 10) || 2));
   saveHistory();
 
-  selectedItem.traverse((child) => {
-    if (!child.isMesh || !child.geometry) return;
+  getAllMeshesInItem(selectedItem).forEach((child) => {
     const nextGeo = subdivideGeometryGrid(child.geometry, splits);
     child.geometry.dispose();
     child.geometry = nextGeo;
   });
 
-  selectedVertexIndices.clear();
+  selectedGlobalVertexIndices.clear();
   if (vertexEditMode) {
     rebuildVertexOverlays();
   }
@@ -1275,10 +1284,7 @@ function subdivideSelectedEdges() {
 
 function separateSelectedMeshes() {
   if (!selectedItem || selectedItem.userData.kind !== 'mesh' || selectedItem.isMesh) return;
-  const childMeshes = [];
-  selectedItem.traverse((c) => {
-    if (c.isMesh) childMeshes.push(c);
-  });
+  const childMeshes = getAllMeshesInItem(selectedItem);
   if (childMeshes.length <= 1) return;
 
   saveHistory();
@@ -1298,25 +1304,50 @@ function separateSelectedMeshes() {
     registerItem(mesh, `${baseName}_part_${idx + 2}`, 'mesh', selectedItem.userData.shadingMode || 'solid');
   });
 
+  if (vertexEditMode) rebuildVertexOverlays();
   refreshUI();
 }
 
-function expandCoincidentIndices(posAttr, baseIndices) {
-  const expanded = new Set(baseIndices);
-  const eps = 1e-4;
-  const targets = Array.from(baseIndices).map((idx) => ({
-    x: posAttr.getX(idx),
-    y: posAttr.getY(idx),
-    z: posAttr.getZ(idx)
-  }));
+function buildVertexEntriesForItem(item) {
+  vertexEntries = [];
+  const meshes = getAllMeshesInItem(item);
+  meshes.forEach((mesh) => {
+    const geo = mesh.geometry;
+    if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+    const pos = geo.getAttribute('position');
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      vertexEntries.push({ mesh, localIndex: i });
+    }
+  });
+}
 
-  for (let i = 0; i < posAttr.count; i++) {
+function expandCoincidentGlobalIndices(baseGlobalIndices) {
+  const expanded = new Set(baseGlobalIndices);
+  const eps = 1e-4;
+  const targets = Array.from(baseGlobalIndices)
+    .map((gIdx) => vertexEntries[gIdx])
+    .filter(Boolean)
+    .map(({ mesh, localIndex }) => {
+      const pos = mesh.geometry.getAttribute('position');
+      return {
+        mesh,
+        x: pos.getX(localIndex),
+        y: pos.getY(localIndex),
+        z: pos.getZ(localIndex)
+      };
+    });
+
+  for (let i = 0; i < vertexEntries.length; i++) {
     if (expanded.has(i)) continue;
-    const x = posAttr.getX(i);
-    const y = posAttr.getY(i);
-    const z = posAttr.getZ(i);
+    const { mesh, localIndex } = vertexEntries[i];
+    const pos = mesh.geometry.getAttribute('position');
+    const x = pos.getX(localIndex);
+    const y = pos.getY(localIndex);
+    const z = pos.getZ(localIndex);
     for (let t = 0; t < targets.length; t++) {
       if (
+        targets[t].mesh === mesh &&
         Math.abs(x - targets[t].x) < eps &&
         Math.abs(y - targets[t].y) < eps &&
         Math.abs(z - targets[t].z) < eps
@@ -1337,28 +1368,44 @@ function applyAxisFilterDelta(dx, dy, dz) {
   };
 }
 
-function translateSelectedVerticesByLocalDelta(geometry, rawDx, rawDy, rawDz) {
-  const posAttr = geometry.getAttribute('position');
-  if (!posAttr || selectedVertexIndices.size === 0) return;
-  const { dx, dy, dz } = applyAxisFilterDelta(rawDx, rawDy, rawDz);
-  if (dx === 0 && dy === 0 && dz === 0) return;
+function translateSelectedVerticesByWorldDelta(rawWorldDx, rawWorldDy, rawWorldDz) {
+  if (selectedGlobalVertexIndices.size === 0 || vertexEntries.length === 0) return;
+  const { dx: wdx, dy: wdy, dz: wdz } = applyAxisFilterDelta(rawWorldDx, rawWorldDy, rawWorldDz);
+  if (wdx === 0 && wdy === 0 && wdz === 0) return;
 
-  const groupSet = expandCoincidentIndices(posAttr, selectedVertexIndices);
-  groupSet.forEach((idx) => {
-    posAttr.setXYZ(idx, posAttr.getX(idx) + dx, posAttr.getY(idx) + dy, posAttr.getZ(idx) + dz);
+  const groupSet = expandCoincidentGlobalIndices(selectedGlobalVertexIndices);
+  const touchedGeometries = new Set();
+  const worldDelta = new THREE.Vector3(wdx, wdy, wdz);
+
+  groupSet.forEach((gIdx) => {
+    const entry = vertexEntries[gIdx];
+    if (!entry) return;
+    const { mesh, localIndex } = entry;
+    mesh.updateWorldMatrix(true, true);
+    const invMat = mesh.matrixWorld.clone().invert();
+    const originLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(invMat);
+    const deltaLocal = worldDelta.clone().applyMatrix4(invMat).sub(originLocal);
+
+    const posAttr = mesh.geometry.getAttribute('position');
+    posAttr.setXYZ(
+      localIndex,
+      posAttr.getX(localIndex) + deltaLocal.x,
+      posAttr.getY(localIndex) + deltaLocal.y,
+      posAttr.getZ(localIndex) + deltaLocal.z
+    );
+    posAttr.needsUpdate = true;
+    touchedGeometries.add(mesh.geometry);
   });
-  posAttr.needsUpdate = true;
-  geometry.computeVertexNormals();
+
+  touchedGeometries.forEach((geo) => geo.computeVertexNormals());
 }
 
 function nudgeSelectedVertex(rawDx, rawDy, rawDz) {
-  if (!vertexEditMode || selectedVertexIndices.size === 0 || !selectedItem) return;
-  const targetMesh = getFirstEditableMesh(selectedItem);
-  if (!targetMesh) return;
+  if (!vertexEditMode || selectedGlobalVertexIndices.size === 0 || !selectedItem) return;
   const { dx, dy, dz } = applyAxisFilterDelta(rawDx, rawDy, rawDz);
   if (dx === 0 && dy === 0 && dz === 0) return;
   saveHistory();
-  translateSelectedVerticesByLocalDelta(targetMesh.geometry, dx, dy, dz);
+  translateSelectedVerticesByWorldDelta(dx, dy, dz);
   rebuildVertexOverlays();
   syncVertexInputsFromSelected();
   refreshUI();
@@ -1397,29 +1444,16 @@ function clearVertexOverlays() {
   }
 }
 
-function getFirstEditableMesh(item) {
-  if (!item || item.userData.kind !== 'mesh') return null;
-  if (item.isMesh) return item;
-  let found = null;
-  item.traverse((c) => {
-    if (!found && c.isMesh) found = c;
-  });
-  return found;
-}
-
 function rebuildVertexOverlays() {
   clearVertexOverlays();
+  vertexEntries = [];
   if (!vertexEditMode || !selectedItem || selectedItem.userData.kind !== 'mesh') return;
 
-  const targetMesh = getFirstEditableMesh(selectedItem);
-  if (!targetMesh || !targetMesh.geometry) return;
+  const meshes = getAllMeshesInItem(selectedItem);
+  if (meshes.length === 0) return;
 
-  targetMesh.updateWorldMatrix(true, true);
-  const geo = targetMesh.geometry;
-  if (!geo.getAttribute('normal')) geo.computeVertexNormals();
-  const pos = geo.getAttribute('position');
-  const norm = geo.getAttribute('normal');
-  if (!pos || !norm) return;
+  buildVertexEntriesForItem(selectedItem);
+  if (vertexEntries.length === 0) return;
 
   const ptPositions = [];
   const selPositions = [];
@@ -1429,18 +1463,25 @@ function rebuildVertexOverlays() {
   const vTip = new THREE.Vector3();
   const normalScale = 0.25;
 
-  const expandedSelected = expandCoincidentIndices(pos, selectedVertexIndices);
+  const expandedSelected = expandCoincidentGlobalIndices(selectedGlobalVertexIndices);
 
-  for (let i = 0; i < pos.count; i++) {
-    vPos.fromBufferAttribute(pos, i).applyMatrix4(targetMesh.matrixWorld);
+  for (let i = 0; i < vertexEntries.length; i++) {
+    const { mesh, localIndex } = vertexEntries[i];
+    mesh.updateWorldMatrix(true, true);
+    const pos = mesh.geometry.getAttribute('position');
+    const norm = mesh.geometry.getAttribute('normal');
+
+    vPos.fromBufferAttribute(pos, localIndex).applyMatrix4(mesh.matrixWorld);
     ptPositions.push(vPos.x, vPos.y, vPos.z);
     if (expandedSelected.has(i)) {
       selPositions.push(vPos.x, vPos.y, vPos.z);
     }
 
-    vNorm.fromBufferAttribute(norm, i).transformDirection(targetMesh.matrixWorld).normalize();
-    vTip.copy(vPos).addScaledVector(vNorm, normalScale);
-    normalLinePositions.push(vPos.x, vPos.y, vPos.z, vTip.x, vTip.y, vTip.z);
+    if (norm) {
+      vNorm.fromBufferAttribute(norm, localIndex).transformDirection(mesh.matrixWorld).normalize();
+      vTip.copy(vPos).addScaledVector(vNorm, normalScale);
+      normalLinePositions.push(vPos.x, vPos.y, vPos.z, vTip.x, vTip.y, vTip.z);
+    }
   }
 
   const ptsGeo = new THREE.BufferGeometry();
@@ -1465,11 +1506,13 @@ function rebuildVertexOverlays() {
     scene.add(vertexSelectedPointsMesh);
   }
 
-  const normGeo = new THREE.BufferGeometry();
-  normGeo.setAttribute('position', new THREE.Float32BufferAttribute(normalLinePositions, 3));
-  const normMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
-  vertexNormalsLines = new THREE.LineSegments(normGeo, normMat);
-  scene.add(vertexNormalsLines);
+  if (normalLinePositions.length > 0) {
+    const normGeo = new THREE.BufferGeometry();
+    normGeo.setAttribute('position', new THREE.Float32BufferAttribute(normalLinePositions, 3));
+    const normMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+    vertexNormalsLines = new THREE.LineSegments(normGeo, normMat);
+    scene.add(vertexNormalsLines);
+  }
 }
 
 function setVertexEditMode(enabled) {
@@ -1477,11 +1520,9 @@ function setVertexEditMode(enabled) {
   document.getElementById('btn-vertex-mode').classList.toggle('active', vertexEditMode);
   document.getElementById('vertex-panel').style.display = vertexEditMode ? 'block' : 'none';
   if (vertexEditMode) {
-    if (selectedVertexIndices.size === 0) {
-      const tm = getFirstEditableMesh(selectedItem);
-      if (tm && tm.geometry && tm.geometry.getAttribute('position') && tm.geometry.getAttribute('position').count > 0) {
-        selectedVertexIndices.add(0);
-      }
+    buildVertexEntriesForItem(selectedItem);
+    if (selectedGlobalVertexIndices.size === 0 && vertexEntries.length > 0) {
+      selectedGlobalVertexIndices.add(0);
     }
     rebuildVertexOverlays();
     syncVertexInputsFromSelected();
@@ -1496,10 +1537,7 @@ function setVertexEditMode(enabled) {
 
 function syncVertexInputsFromSelected() {
   if (!vertexEditMode || !selectedItem) return;
-  const targetMesh = getFirstEditableMesh(selectedItem);
-  if (!targetMesh) return;
-  const pos = targetMesh.geometry.getAttribute('position');
-  if (!pos || selectedVertexIndices.size === 0) {
+  if (selectedGlobalVertexIndices.size === 0 || vertexEntries.length === 0) {
     document.getElementById('vertex-count-label').textContent = '0個選択';
     document.getElementById('vtx-x').value = '';
     document.getElementById('vtx-y').value = '';
@@ -1508,37 +1546,41 @@ function syncVertexInputsFromSelected() {
   }
 
   let sx = 0, sy = 0, sz = 0, cnt = 0;
-  selectedVertexIndices.forEach((idx) => {
-    if (idx < pos.count) {
-      sx += pos.getX(idx);
-      sy += pos.getY(idx);
-      sz += pos.getZ(idx);
-      cnt++;
-    }
+  const v = new THREE.Vector3();
+  selectedGlobalVertexIndices.forEach((gIdx) => {
+    const entry = vertexEntries[gIdx];
+    if (!entry) return;
+    entry.mesh.updateWorldMatrix(true, true);
+    const pos = entry.mesh.geometry.getAttribute('position');
+    v.fromBufferAttribute(pos, entry.localIndex).applyMatrix4(entry.mesh.matrixWorld);
+    sx += v.x;
+    sy += v.y;
+    sz += v.z;
+    cnt++;
   });
+
   if (cnt > 0) {
     document.getElementById('vtx-x').value = (sx / cnt).toFixed(3);
     document.getElementById('vtx-y').value = (sy / cnt).toFixed(3);
     document.getElementById('vtx-z').value = (sz / cnt).toFixed(3);
   }
-  document.getElementById('vertex-count-label').textContent = `${selectedVertexIndices.size}個選択 (${activeAxis})`;
+  document.getElementById('vertex-count-label').textContent = `${selectedGlobalVertexIndices.size}個選択 (${activeAxis})`;
 }
 
 function applyVertexInputsToSelected() {
-  if (!vertexEditMode || selectedVertexIndices.size === 0 || !selectedItem) return;
-  const targetMesh = getFirstEditableMesh(selectedItem);
-  if (!targetMesh) return;
-  const pos = targetMesh.geometry.getAttribute('position');
-  if (!pos) return;
-
+  if (!vertexEditMode || selectedGlobalVertexIndices.size === 0 || !selectedItem) return;
   let sx = 0, sy = 0, sz = 0, cnt = 0;
-  selectedVertexIndices.forEach((idx) => {
-    if (idx < pos.count) {
-      sx += pos.getX(idx);
-      sy += pos.getY(idx);
-      sz += pos.getZ(idx);
-      cnt++;
-    }
+  const v = new THREE.Vector3();
+  selectedGlobalVertexIndices.forEach((gIdx) => {
+    const entry = vertexEntries[gIdx];
+    if (!entry) return;
+    entry.mesh.updateWorldMatrix(true, true);
+    const pos = entry.mesh.geometry.getAttribute('position');
+    v.fromBufferAttribute(pos, entry.localIndex).applyMatrix4(entry.mesh.matrixWorld);
+    sx += v.x;
+    sy += v.y;
+    sz += v.z;
+    cnt++;
   });
   if (cnt === 0) return;
 
@@ -1555,7 +1597,7 @@ function applyVertexInputsToSelected() {
   const rawDz = Number.isFinite(targetZ) ? targetZ - curZ : 0;
 
   saveHistory();
-  translateSelectedVerticesByLocalDelta(targetMesh.geometry, rawDx, rawDy, rawDz);
+  translateSelectedVerticesByWorldDelta(rawDx, rawDy, rawDz);
   rebuildVertexOverlays();
   syncVertexInputsFromSelected();
   refreshUI();
@@ -1585,45 +1627,41 @@ document.getElementById('btn-box-select-mode').addEventListener('click', (e) => 
 
 document.getElementById('btn-select-all-vtx').addEventListener('click', () => {
   if (!vertexEditMode || !selectedItem) return;
-  const tm = getFirstEditableMesh(selectedItem);
-  if (!tm || !tm.geometry) return;
-  const pos = tm.geometry.getAttribute('position');
-  if (!pos) return;
-  selectedVertexIndices.clear();
-  for (let i = 0; i < pos.count; i++) selectedVertexIndices.add(i);
+  buildVertexEntriesForItem(selectedItem);
+  selectedGlobalVertexIndices.clear();
+  for (let i = 0; i < vertexEntries.length; i++) selectedGlobalVertexIndices.add(i);
   rebuildVertexOverlays();
   syncVertexInputsFromSelected();
 });
 
 document.getElementById('btn-clear-vtx').addEventListener('click', () => {
-  selectedVertexIndices.clear();
+  selectedGlobalVertexIndices.clear();
   rebuildVertexOverlays();
   syncVertexInputsFromSelected();
 });
 
 function selectVerticesInScreenBox(minX, minY, maxX, maxY, additive = false) {
   if (!selectedItem) return;
-  const tm = getFirstEditableMesh(selectedItem);
-  if (!tm || !tm.geometry) return;
-  const pos = tm.geometry.getAttribute('position');
-  if (!pos) return;
+  buildVertexEntriesForItem(selectedItem);
+  if (vertexEntries.length === 0) return;
 
-  tm.updateWorldMatrix(true, true);
   activeCamera.updateMatrixWorld();
-
   if (!additive) {
-    selectedVertexIndices.clear();
+    selectedGlobalVertexIndices.clear();
   }
 
   const v = new THREE.Vector3();
   const rect = canvas.getBoundingClientRect();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).applyMatrix4(tm.matrixWorld).project(activeCamera);
+  for (let i = 0; i < vertexEntries.length; i++) {
+    const { mesh, localIndex } = vertexEntries[i];
+    mesh.updateWorldMatrix(true, true);
+    const pos = mesh.geometry.getAttribute('position');
+    v.fromBufferAttribute(pos, localIndex).applyMatrix4(mesh.matrixWorld).project(activeCamera);
     if (v.z < -1 || v.z > 1) continue;
     const sx = (v.x * 0.5 + 0.5) * rect.width + rect.left;
     const sy = (-v.y * 0.5 + 0.5) * rect.height + rect.top;
     if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
-      selectedVertexIndices.add(i);
+      selectedGlobalVertexIndices.add(i);
     }
   }
   rebuildVertexOverlays();
@@ -1632,11 +1670,16 @@ function selectVerticesInScreenBox(minX, minY, maxX, maxY, additive = false) {
 
 function saveHistory() {
   const snapshot = editableItems.map((item) => {
-    const fm = getFirstEditableMesh(item);
-    const mat = fm && !Array.isArray(fm.material) ? fm.material : null;
-    const posArr = fm && fm.geometry && fm.geometry.getAttribute('position')
-      ? Array.from(fm.geometry.getAttribute('position').array)
-      : null;
+    const meshes = getAllMeshesInItem(item);
+    const firstMesh = meshes[0] || null;
+    const mat = firstMesh && !Array.isArray(firstMesh.material) ? firstMesh.material : null;
+    const meshPositions = meshes.map((m) => {
+      const posAttr = m.geometry && m.geometry.getAttribute('position');
+      return {
+        uuid: m.uuid,
+        arr: posAttr ? Array.from(posAttr.array) : null
+      };
+    });
     return {
       uuid: item.uuid,
       name: item.userData.partName,
@@ -1650,7 +1693,7 @@ function saveHistory() {
       metalness: mat && typeof mat.metalness === 'number' ? mat.metalness : 0.2,
       opacity: mat && typeof mat.opacity === 'number' ? mat.opacity : 1.0,
       shadingMode: item.userData.shadingMode || 'solid',
-      positionsArray: posArr
+      meshPositions
     };
   });
   historyStack.push(snapshot);
@@ -1710,11 +1753,20 @@ function undo() {
         opacity: p.opacity,
         shadingMode: p.shadingMode
       });
-      const fm = getFirstEditableMesh(item);
-      if (fm && p.positionsArray && fm.geometry.getAttribute('position').array.length === p.positionsArray.length) {
-        fm.geometry.getAttribute('position').array.set(p.positionsArray);
-        fm.geometry.getAttribute('position').needsUpdate = true;
-        fm.geometry.computeVertexNormals();
+
+      if (p.meshPositions) {
+        const meshes = getAllMeshesInItem(item);
+        p.meshPositions.forEach((mp, idx) => {
+          const targetMesh = meshes.find((m) => m.uuid === mp.uuid) || meshes[idx];
+          if (targetMesh && mp.arr) {
+            const posAttr = targetMesh.geometry.getAttribute('position');
+            if (posAttr && posAttr.array.length === mp.arr.length) {
+              posAttr.array.set(mp.arr);
+              posAttr.needsUpdate = true;
+              targetMesh.geometry.computeVertexNormals();
+            }
+          }
+        });
       }
     }
   });
@@ -1734,7 +1786,7 @@ function clearScene() {
   }
   editableItems.length = 0;
   selectedItem = null;
-  selectedVertexIndices.clear();
+  selectedGlobalVertexIndices.clear();
   setVertexEditMode(false);
   switchCameraTo(null);
   refreshUI();
@@ -1774,7 +1826,7 @@ function deleteItem(item) {
   if (item.parent) item.parent.remove(item);
   if (selectedItem === item) {
     selectedItem = null;
-    selectedVertexIndices.clear();
+    selectedGlobalVertexIndices.clear();
     setVertexEditMode(false);
   }
   if (activeCamera !== mainCamera && item.userData.cameraRef === activeCamera) {
@@ -1799,13 +1851,13 @@ function renameSelectedItem() {
 
 function selectItem(item) {
   selectedItem = item || null;
-  selectedVertexIndices.clear();
+  selectedGlobalVertexIndices.clear();
   if (vertexEditMode && (!selectedItem || selectedItem.userData.kind !== 'mesh')) {
     setVertexEditMode(false);
   } else if (vertexEditMode) {
-    const tm = getFirstEditableMesh(selectedItem);
-    if (tm && tm.geometry && tm.geometry.getAttribute('position') && tm.geometry.getAttribute('position').count > 0) {
-      selectedVertexIndices.add(0);
+    buildVertexEntriesForItem(selectedItem);
+    if (vertexEntries.length > 0) {
+      selectedGlobalVertexIndices.add(0);
     }
     rebuildVertexOverlays();
     syncVertexInputsFromSelected();
@@ -1817,8 +1869,9 @@ function updateHudBadge() {
   const hud = document.getElementById('hud-badge');
   const camName = activeCamera === mainCamera ? 'MainCamera' : 'CustomCamera';
   if (vertexEditMode && selectedItem) {
+    const meshCnt = getAllMeshesInItem(selectedItem).length;
     const selModeText = boxSelectMode ? '矩形一括選択ON' : 'Shift+ドラッグで一括選択';
-    hud.innerHTML = `モード: <strong>頂点編集 (${activeAxis}軸)</strong>｜${selModeText}｜対象: <strong>${selectedItem.userData.partName}</strong>`;
+    hud.innerHTML = `モード: <strong>頂点編集 (${activeAxis}軸)</strong>｜${selModeText}｜<strong>${selectedItem.userData.partName}</strong> (${meshCnt}メッシュ)`;
   } else {
     hud.innerHTML = `モード: <strong>${meshDragMoveEnabled ? `直接選択＆メッシュ移動 (${activeAxis}軸)` : '直接タッチ選択'}</strong>｜カメラ: <strong>${camName}</strong>`;
   }
@@ -1832,13 +1885,11 @@ function computeStats() {
     : editableItems.filter((i) => i.userData.kind === 'mesh');
   targets.forEach((root) => {
     if (!root.visible) return;
-    root.traverse((child) => {
-      if (child.isMesh && child.visible && child.geometry) {
-        const pos = child.geometry.getAttribute('position');
-        if (pos) {
-          vertices += pos.count;
-          triangles += child.geometry.index ? Math.floor(child.geometry.index.count / 3) : Math.floor(pos.count / 3);
-        }
+    getAllMeshesInItem(root).forEach((child) => {
+      const pos = child.geometry.getAttribute('position');
+      if (pos) {
+        vertices += pos.count;
+        triangles += child.geometry.index ? Math.floor(child.geometry.index.count / 3) : Math.floor(pos.count / 3);
       }
     });
   });
@@ -1862,27 +1913,25 @@ function exportOBJ() {
     if (!root.visible || root.userData.kind !== 'mesh') return;
     root.updateWorldMatrix(true, true);
     lines.push(`o ${root.userData.partName || 'Mesh'}`);
-    root.traverse((child) => {
-      if (child.isMesh && child.visible && child.geometry) {
-        const pos = child.geometry.getAttribute('position');
-        if (!pos) return;
-        const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-          v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
-          lines.push(`v ${v.x.toFixed(5)} ${v.y.toFixed(5)} ${v.z.toFixed(5)}`);
-        }
-        const idx = child.geometry.index;
-        if (idx) {
-          for (let i = 0; i < idx.count; i += 3) {
-            lines.push(`f ${idx.getX(i) + offset} ${idx.getX(i + 1) + offset} ${idx.getX(i + 2) + offset}`);
-          }
-        } else {
-          for (let i = 0; i < pos.count; i += 3) {
-            lines.push(`f ${i + offset} ${i + 1 + offset} ${i + 2 + offset}`);
-          }
-        }
-        offset += pos.count;
+    getAllMeshesInItem(root).forEach((child) => {
+      const pos = child.geometry.getAttribute('position');
+      if (!pos) return;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+        lines.push(`v ${v.x.toFixed(5)} ${v.y.toFixed(5)} ${v.z.toFixed(5)}`);
       }
+      const idx = child.geometry.index;
+      if (idx) {
+        for (let i = 0; i < idx.count; i += 3) {
+          lines.push(`f ${idx.getX(i) + offset} ${idx.getX(i + 1) + offset} ${idx.getX(i + 2) + offset}`);
+        }
+      } else {
+        for (let i = 0; i < pos.count; i += 3) {
+          lines.push(`f ${i + offset} ${i + 1 + offset} ${i + 2 + offset}`);
+        }
+      }
+      offset += pos.count;
     });
   });
   downloadFile('afoli_bike_edited.obj', lines.join('\n'), 'text/plain;charset=utf-8');
@@ -1892,11 +1941,13 @@ function exportJSON() {
   const payload = {
     studio: 'Afoli 3D Bike Studio',
     items: editableItems.map((item) => {
-      const fm = getFirstEditableMesh(item);
-      const mat = fm && !Array.isArray(fm.material) ? fm.material : null;
+      const meshes = getAllMeshesInItem(item);
+      const firstMesh = meshes[0] || null;
+      const mat = firstMesh && !Array.isArray(firstMesh.material) ? firstMesh.material : null;
       return {
         name: item.userData.partName,
         kind: item.userData.kind,
+        meshCount: meshes.length,
         visible: item.visible,
         position: item.position.toArray(),
         rotationDeg: [
@@ -1952,10 +2003,12 @@ function refreshUI() {
     row.className = 'outliner-item' + (selectedItem === item ? ' selected' : '');
     row.onclick = () => selectItem(item);
 
+    const meshCnt = item.userData.kind === 'mesh' ? getAllMeshesInItem(item).length : 0;
+    const countTag = item.userData.kind === 'mesh' && meshCnt > 1 ? ` [${meshCnt}]` : '';
     const icon = item.userData.kind === 'light' ? '💡' : item.userData.kind === 'camera' ? '🎥' : '⬢';
     const nameSpan = document.createElement('span');
     nameSpan.className = 'outliner-name';
-    nameSpan.textContent = `${item.visible ? '●' : '○'} ${icon} ${item.userData.partName}`;
+    nameSpan.textContent = `${item.visible ? '●' : '○'} ${icon} ${item.userData.partName}${countTag}`;
 
     const actions = document.createElement('div');
     actions.className = 'outliner-actions';
@@ -1966,6 +2019,7 @@ function refreshUI() {
       e.stopPropagation();
       saveHistory();
       item.visible = !item.visible;
+      if (vertexEditMode) rebuildVertexOverlays();
       refreshUI();
     };
 
@@ -2022,8 +2076,8 @@ function refreshUI() {
     cameraPropSection.style.display = kind === 'camera' ? 'block' : 'none';
 
     if (kind === 'mesh') {
-      const fm = getFirstEditableMesh(selectedItem);
-      const mat = fm && !Array.isArray(fm.material) ? fm.material : null;
+      const firstMesh = getAllMeshesInItem(selectedItem)[0] || null;
+      const mat = firstMesh && !Array.isArray(firstMesh.material) ? firstMesh.material : null;
       if (mat && mat.color) {
         propColor.value = '#' + mat.color.getHexString();
         propRoughness.value = mat.roughness ?? 0.5;
@@ -2261,7 +2315,7 @@ window.addEventListener('keydown', (e) => {
 
   if (dx !== 0 || dy !== 0 || dz !== 0) {
     e.preventDefault();
-    if (vertexEditMode && selectedVertexIndices.size > 0) {
+    if (vertexEditMode && selectedGlobalVertexIndices.size > 0) {
       nudgeSelectedVertex(dx, dy, dz);
     } else if (selectedItem) {
       nudgeSelectedItem(dx, dy, dz);
@@ -2289,9 +2343,9 @@ canvas.addEventListener('pointerdown', (e) => {
     const ptHits = vertexPointsMesh ? raycaster.intersectObject(vertexPointsMesh, false) : [];
     if (ptHits.length > 0 && !e.shiftKey && !boxSelectMode) {
       const hitIdx = ptHits[0].index;
-      if (!selectedVertexIndices.has(hitIdx)) {
-        selectedVertexIndices.clear();
-        selectedVertexIndices.add(hitIdx);
+      if (!selectedGlobalVertexIndices.has(hitIdx)) {
+        selectedGlobalVertexIndices.clear();
+        selectedGlobalVertexIndices.add(hitIdx);
         rebuildVertexOverlays();
         syncVertexInputsFromSelected();
       }
@@ -2350,21 +2404,14 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
 
-  if (isDraggingVertex && selectedVertexIndices.size > 0 && selectedItem) {
+  if (isDraggingVertex && selectedGlobalVertexIndices.size > 0 && selectedItem) {
     setPointerFromEvent(e);
     raycaster.setFromCamera(pointer, activeCamera);
     if (raycaster.ray.intersectPlane(vertexDragPlane, vertexDragIntersect)) {
       const worldDelta = vertexDragIntersect.clone().sub(vertexDragPrevWorld);
       vertexDragPrevWorld.copy(vertexDragIntersect);
 
-      const targetMesh = getFirstEditableMesh(selectedItem);
-      if (!targetMesh) return;
-      targetMesh.updateWorldMatrix(true, true);
-      const invMat = targetMesh.matrixWorld.clone().invert();
-      const originLocal = new THREE.Vector3(0, 0, 0).applyMatrix4(invMat);
-      const deltaLocal = worldDelta.clone().applyMatrix4(invMat).sub(originLocal);
-
-      translateSelectedVerticesByLocalDelta(targetMesh.geometry, deltaLocal.x, deltaLocal.y, deltaLocal.z);
+      translateSelectedVerticesByWorldDelta(worldDelta.x, worldDelta.y, worldDelta.z);
       rebuildVertexOverlays();
       syncVertexInputsFromSelected();
       refreshUI();
@@ -2428,11 +2475,11 @@ canvas.addEventListener('pointerup', (e) => {
     if (ptHits.length > 0) {
       const hitIdx = ptHits[0].index;
       if (e.shiftKey) {
-        if (selectedVertexIndices.has(hitIdx)) selectedVertexIndices.delete(hitIdx);
-        else selectedVertexIndices.add(hitIdx);
+        if (selectedGlobalVertexIndices.has(hitIdx)) selectedGlobalVertexIndices.delete(hitIdx);
+        else selectedGlobalVertexIndices.add(hitIdx);
       } else {
-        selectedVertexIndices.clear();
-        selectedVertexIndices.add(hitIdx);
+        selectedGlobalVertexIndices.clear();
+        selectedGlobalVertexIndices.add(hitIdx);
       }
       rebuildVertexOverlays();
       syncVertexInputsFromSelected();
