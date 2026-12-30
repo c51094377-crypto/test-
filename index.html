@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>高精度 潜水艦 3Dモデラー &amp; GLB エクスポーター</title>
+  <title>潜水艦 内装 3Dモデラー &amp; GLB エクスポーター</title>
   <style>
     :root {
-      --bg: #0b1017;
-      --panel: rgba(16, 23, 34, 0.88);
-      --panel-border: rgba(148, 175, 208, 0.18);
+      --bg: #080d14;
+      --panel: rgba(14, 21, 32, 0.9);
+      --panel-border: rgba(148, 175, 208, 0.2);
       --text: #e6eef8;
       --muted: #93a7c0;
       --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
-      --danger: #f43f5e;
-      --input-bg: rgba(9, 14, 22, 0.85);
+      --accent-2: #34d399;
+      --input-bg: rgba(8, 13, 20, 0.88);
     }
 
     * {
@@ -67,9 +66,9 @@
       font-size: 11px;
       padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--accent-2);
+      border: 1px solid rgba(52, 211, 153, 0.35);
       font-weight: 600;
     }
 
@@ -84,7 +83,7 @@
       top: 14px;
       right: 14px;
       bottom: 14px;
-      width: 320px;
+      width: 330px;
       z-index: 10;
       display: flex;
       flex-direction: column;
@@ -112,8 +111,8 @@
     }
 
     .section {
-      margin-bottom: 16px;
-      padding-bottom: 14px;
+      margin-bottom: 15px;
+      padding-bottom: 13px;
       border-bottom: 1px solid rgba(148, 175, 208, 0.12);
     }
 
@@ -128,11 +127,11 @@
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--accent);
-      margin-bottom: 10px;
+      margin-bottom: 9px;
     }
 
     .control {
-      margin-bottom: 10px;
+      margin-bottom: 9px;
     }
 
     .control:last-child {
@@ -144,11 +143,7 @@
       justify-content: space-between;
       align-items: center;
       font-size: 12px;
-      margin-bottom: 4px;
-    }
-
-    .control-label {
-      color: var(--text);
+      margin-bottom: 3px;
     }
 
     .control-val {
@@ -184,7 +179,7 @@
       align-items: center;
       justify-content: space-between;
       font-size: 12px;
-      padding: 5px 0;
+      padding: 4px 0;
     }
 
     .toggle-row input[type="checkbox"] {
@@ -194,21 +189,21 @@
       cursor: pointer;
     }
 
-    .btn-row {
+    .btn-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
+      gap: 7px;
+      margin-top: 6px;
     }
 
     button {
       border: none;
-      border-radius: 9px;
-      padding: 9px 12px;
-      font-size: 12px;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.08s ease, background 0.15s ease;
     }
 
     button:active {
@@ -222,13 +217,13 @@
     }
 
     .btn-secondary:hover {
-      background: rgba(148, 175, 208, 0.22);
+      background: rgba(148, 175, 208, 0.24);
     }
 
     .sidebar-footer {
       padding: 12px 14px;
       border-top: 1px solid var(--panel-border);
-      background: rgba(9, 14, 22, 0.72);
+      background: rgba(8, 13, 20, 0.78);
     }
 
     .btn-export {
@@ -281,165 +276,120 @@
   <div id="canvas-container"></div>
 
   <div class="topbar">
-    <h1>SUBMARINE 3D STUDIO</h1>
-    <span class="badge">GLB EXPORT</span>
+    <h1>SUBMARINE INTERIOR STUDIO</h1>
+    <span class="badge">INTERIOR + GLB</span>
     <span class="stats" id="mesh-stats">頂点: 0 | 面: 0</span>
   </div>
 
   <div class="hint">
-    左ドラッグ: 回転 / 右ドラッグ: 平行移動 / ホイール: ズーム / <b>R</b>: 視点リセット
+    左ドラッグ: 回転 / 右ドラッグ: 平行移動 / ホイール: ズーム / <b>1-4</b>: 視点プリセット / <b>R</b>: 全体リセット
   </div>
 
   <aside class="sidebar">
     <div class="sidebar-scroll">
       <div class="section">
-        <div class="section-title">船体 (Hull &amp; Dome)</div>
-
-        <div class="control">
-          <div class="control-header">
-            <span class="control-label">全長 (m相当)</span>
-            <span class="control-val" id="val-hullLength">18.0</span>
-          </div>
-          <input id="hullLength" type="range" min="10" max="30" step="0.5" value="18.0" />
-        </div>
-
-        <div class="control">
-          <div class="control-header">
-            <span class="control-label">船体半径</span>
-            <span class="control-val" id="val-hullRadius">1.65</span>
-          </div>
-          <input id="hullRadius" type="range" min="1.0" max="2.8" step="0.05" value="1.65" />
-        </div>
-
-        <div class="control">
-          <div class="control-header">
-            <span class="control-label">艦首テーパー係数</span>
-            <span class="control-val" id="val-bowSharpness">0.62</span>
-          </div>
-          <input id="bowSharpness" type="range" min="0.35" max="1.0" step="0.02" value="0.62" />
-        </div>
-
-        <div class="control">
-          <div class="control-header">
-            <span class="control-label">船尾絞り込み</span>
-            <span class="control-val" id="val-sternTaper">0.82</span>
-          </div>
-          <input id="sternTaper" type="range" min="0.55" max="0.95" step="0.01" value="0.82" />
-        </div>
-
-        <div class="control">
-          <div class="control-header">
-            <span class="control-label">円周分割数（精密さ）</span>
-            <span class="control-val" id="val-radialSegs">64</span>
-          </div>
-          <input id="radialSegs" type="range" min="24" max="128" step="4" value="64" />
+        <div class="section-title">カメラ視点（内装チェック）</div>
+        <div class="btn-grid">
+          <button class="btn-secondary" id="camOverview">1. 全体カットアウェイ</button>
+          <button class="btn-secondary" id="camControlRoom">2. 司令室（コントロール）</button>
+          <button class="btn-secondary" id="camCorridor">3. 中央通路・隔壁</button>
+          <button class="btn-secondary" id="camEngineRoom">4. 機関室・パイプ</button>
         </div>
       </div>
 
       <div class="section">
-        <div class="section-title">セイル &amp; 潜舵 (Sail &amp; Planes)</div>
+        <div class="section-title">耐圧殻 &amp; 視認モード</div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">セイル前後位置</span>
-            <span class="control-val" id="val-sailPos">2.2</span>
+            <span class="control-label">艦体全長</span>
+            <span class="control-val" id="val-hullLength">20.0</span>
           </div>
-          <input id="sailPos" type="range" min="-3.0" max="6.0" step="0.1" value="2.2" />
+          <input id="hullLength" type="range" min="14" max="28" step="0.5" value="20.0" />
         </div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">セイル高さ</span>
-            <span class="control-val" id="val-sailHeight">1.85</span>
+            <span class="control-label">耐圧殻内径</span>
+            <span class="control-val" id="val-hullRadius">2.15</span>
           </div>
-          <input id="sailHeight" type="range" min="1.0" max="3.2" step="0.05" value="1.85" />
+          <input id="hullRadius" type="range" min="1.6" max="3.0" step="0.05" value="2.15" />
         </div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">セイル前後長</span>
-            <span class="control-val" id="val-sailLength">3.4</span>
+            <span class="control-label">外殻・上半分表示モード</span>
           </div>
-          <input id="sailLength" type="range" min="1.8" max="6.0" step="0.1" value="3.4" />
+          <select id="shellMode">
+            <option value="cutaway" selected>半透明カットアウェイ（内装確認向け）</option>
+            <option value="openTop">上半分非表示（フロア俯瞰）</option>
+            <option value="solid">通常ソリッド（GLB外殻込み確認）</option>
+          </select>
         </div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">セイル潜舵スパン</span>
-            <span class="control-val" id="val-sailPlaneSpan">1.8</span>
+            <span class="control-label">外殻不透明度</span>
+            <span class="control-val" id="val-shellOpacity">0.22</span>
           </div>
-          <input id="sailPlaneSpan" type="range" min="0.8" max="3.2" step="0.1" value="1.8" />
-        </div>
-
-        <div class="control">
-          <div class="control-header">
-            <span class="control-label">尾翼スパン</span>
-            <span class="control-val" id="val-tailFinSpan">2.3</span>
-          </div>
-          <input id="tailFinSpan" type="range" min="1.2" max="3.8" step="0.1" value="2.3" />
+          <input id="shellOpacity" type="range" min="0.05" max="0.95" step="0.01" value="0.22" />
         </div>
       </div>
 
       <div class="section">
-        <div class="section-title">推進器 &amp; マテリアル</div>
+        <div class="section-title">内装ディテール調整</div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">スクリュー羽根枚数</span>
-            <span class="control-val" id="val-bladeCount">7</span>
+            <span class="control-label">司令室コンソール列数</span>
+            <span class="control-val" id="val-consoleRows">4</span>
           </div>
-          <input id="bladeCount" type="range" min="3" max="11" step="1" value="7" />
+          <input id="consoleRows" type="range" min="2" max="7" step="1" value="4" />
         </div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">ブレード捻り角 (deg)</span>
-            <span class="control-val" id="val-bladePitch">28</span>
+            <span class="control-label">リブフレーム間隔（枚数）</span>
+            <span class="control-val" id="val-ribCount">12</span>
           </div>
-          <input id="bladePitch" type="range" min="10" max="50" step="1" value="28" />
+          <input id="ribCount" type="range" min="6" max="22" step="1" value="12" />
         </div>
 
         <div class="control">
           <div class="control-header">
-            <span class="control-label">外装カラープリセット</span>
+            <span class="control-label">艦内照明トーン</span>
           </div>
-          <select id="materialPreset">
-            <option value="stealth" selected>ステルス・ダークネイビー（マット塗装）</option>
-            <option value="ocean">ディープオーシャン・スレート</option>
-            <option value="research">深海調査艇イエロー（ハイビジ）</option>
-            <option value="titanium">耐圧チタン合金メタリック</option>
+          <select id="lightingMode">
+            <option value="work" selected>通常作業灯（クールホワイト）</option>
+            <option value="redAlert">夜間・潜航警戒灯（レッド）</option>
+            <option value="sonar">ソナー作戦灯（シアングロー）</option>
           </select>
         </div>
 
         <div class="toggle-row">
-          <span>シュラウドリング（ダクト）</span>
-          <input id="shroudEnabled" type="checkbox" checked />
+          <span>水密隔壁・円形ハッチ</span>
+          <input id="showBulkheads" type="checkbox" checked />
         </div>
 
         <div class="toggle-row">
-          <span>潜望鏡・マスト類を表示</span>
-          <input id="mastsEnabled" type="checkbox" checked />
+          <span>天井配管・ダクト群</span>
+          <input id="showPipes" type="checkbox" checked />
+        </div>
+
+        <div class="toggle-row">
+          <span>機関室タービン・タンク</span>
+          <input id="showMachinery" type="checkbox" checked />
         </div>
 
         <div class="toggle-row">
           <span>ワイヤーフレーム表示</span>
           <input id="wireframeEnabled" type="checkbox" />
         </div>
-
-        <div class="toggle-row">
-          <span>スクリュー回転プレビュー</span>
-          <input id="spinPropeller" type="checkbox" checked />
-        </div>
-
-        <div class="btn-row">
-          <button class="btn-secondary" id="presetAttack">攻撃型プリセット</button>
-          <button class="btn-secondary" id="presetDeep">深海調査型</button>
-        </div>
       </div>
     </div>
 
     <div class="sidebar-footer">
-      <button class="btn-export" id="exportGlbBtn">.GLB ファイルを書き出す</button>
+      <button class="btn-export" id="exportGlbBtn">内装込み .GLB を書き出す</button>
       <div class="status-toast" id="statusToast"></div>
     </div>
   </aside>
@@ -454,13 +404,13 @@
     const statsEl = document.getElementById('mesh-stats');
     const toastEl = document.getElementById('statusToast');
 
-    // シーン・カメラ・レンダラー初期化
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1017);
-    scene.fog = new THREE.FogExp2(0x0b1017, 0.014);
+    scene.background = new THREE.Color(0x080d14);
+    scene.fog = new THREE.FogExp2(0x080d14, 0.012);
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 250);
-    const defaultCamPos = new THREE.Vector3(15, 7.5, 16);
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.08, 250);
+    const defaultCamPos = new THREE.Vector3(14, 8.5, 14);
+    const defaultTarget = new THREE.Vector3(0, 0, 0);
     camera.position.copy(defaultCamPos);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -469,78 +419,85 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.1;
     container.appendChild(renderer.domElement);
 
-    // 環境反射（PMREM）
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.65;
+    scene.environmentIntensity = 0.55;
 
-    // ライティング
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(14, 22, 12);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 70;
-    const d = 16;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0005;
-    scene.add(keyLight);
+    // 外部・環境ライト
+    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.85);
+    scene.add(hemiLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.1);
-    rimLight.position.set(-16, 8, -14);
-    scene.add(rimLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    dirLight.position.set(12, 20, 14);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    scene.add(dirLight);
 
-    const gridHelper = new THREE.GridHelper(60, 60, 0x24344d, 0x131d2c);
-    gridHelper.position.y = -3.2;
-    scene.add(gridHelper);
+    // 艦内ポイントライト群（更新時に位置・色を反映）
+    const interiorLights = [];
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.target.set(0, 0.2, 0);
+    controls.target.copy(defaultTarget);
     controls.update();
+
+    function setCameraView(pos, target) {
+      camera.position.copy(pos);
+      controls.target.copy(target);
+      controls.update();
+    }
+
+    const params = {
+      hullLength: 20.0,
+      hullRadius: 2.15,
+      shellMode: 'cutaway',
+      shellOpacity: 0.22,
+      consoleRows: 4,
+      ribCount: 12,
+      lightingMode: 'work',
+      showBulkheads: true,
+      showPipes: true,
+      showMachinery: true,
+      wireframeEnabled: false,
+    };
+
+    function bindCameraViews() {
+      document.getElementById('camOverview').addEventListener('click', () => {
+        setCameraView(defaultCamPos, defaultTarget);
+      });
+      document.getElementById('camControlRoom').addEventListener('click', () => {
+        const x = params.hullLength * 0.14;
+        setCameraView(new THREE.Vector3(x + 2.6, 0.45, 1.35), new THREE.Vector3(x, -0.25, 0));
+      });
+      document.getElementById('camCorridor').addEventListener('click', () => {
+        setCameraView(new THREE.Vector3(-params.hullLength * 0.18, 0.35, 0.95), new THREE.Vector3(params.hullLength * 0.08, -0.15, 0));
+      });
+      document.getElementById('camEngineRoom').addEventListener('click', () => {
+        const x = -params.hullLength * 0.28;
+        setCameraView(new THREE.Vector3(x + 2.8, 0.65, 1.55), new THREE.Vector3(x - 0.5, -0.2, 0));
+      });
+    }
+    bindCameraViews();
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'r' || e.key === 'R') {
-        camera.position.copy(defaultCamPos);
-        controls.target.set(0, 0.2, 0);
-        controls.update();
+        setCameraView(defaultCamPos, defaultTarget);
+      } else if (e.key === '1') {
+        document.getElementById('camOverview').click();
+      } else if (e.key === '2') {
+        document.getElementById('camControlRoom').click();
+      } else if (e.key === '3') {
+        document.getElementById('camCorridor').click();
+      } else if (e.key === '4') {
+        document.getElementById('camEngineRoom').click();
       }
     });
 
-    // パラメータ取得
-    const params = {
-      hullLength: 18.0,
-      hullRadius: 1.65,
-      bowSharpness: 0.62,
-      sternTaper: 0.82,
-      radialSegs: 64,
-      sailPos: 2.2,
-      sailHeight: 1.85,
-      sailLength: 3.4,
-      sailPlaneSpan: 1.8,
-      tailFinSpan: 2.3,
-      bladeCount: 7,
-      bladePitch: 28,
-      materialPreset: 'stealth',
-      shroudEnabled: true,
-      mastsEnabled: true,
-      wireframeEnabled: false,
-      spinPropeller: true,
-    };
-
-    const sliderIds = [
-      'hullLength', 'hullRadius', 'bowSharpness', 'sternTaper', 'radialSegs',
-      'sailPos', 'sailHeight', 'sailLength', 'sailPlaneSpan', 'tailFinSpan',
-      'bladeCount', 'bladePitch'
-    ];
-
+    const sliderIds = ['hullLength', 'hullRadius', 'shellOpacity', 'consoleRows', 'ribCount'];
     sliderIds.forEach((id) => {
       const el = document.getElementById(id);
       const valEl = document.getElementById(`val-${id}`);
@@ -548,192 +505,158 @@
         const num = Number(el.value);
         params[id] = num;
         valEl.textContent = Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
-        rebuildSubmarine();
+        rebuildSubmarineInterior();
       });
     });
 
-    document.getElementById('materialPreset').addEventListener('change', (e) => {
-      params.materialPreset = e.target.value;
-      rebuildSubmarine();
+    ['shellMode', 'lightingMode'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        params[id] = e.target.value;
+        rebuildSubmarineInterior();
+      });
     });
 
-    document.getElementById('shroudEnabled').addEventListener('change', (e) => {
-      params.shroudEnabled = e.target.checked;
-      rebuildSubmarine();
+    ['showBulkheads', 'showPipes', 'showMachinery', 'wireframeEnabled'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        params[id] = e.target.checked;
+        rebuildSubmarineInterior();
+      });
     });
 
-    document.getElementById('mastsEnabled').addEventListener('change', (e) => {
-      params.mastsEnabled = e.target.checked;
-      rebuildSubmarine();
-    });
-
-    document.getElementById('wireframeEnabled').addEventListener('change', (e) => {
-      params.wireframeEnabled = e.target.checked;
-      rebuildSubmarine();
-    });
-
-    document.getElementById('spinPropeller').addEventListener('change', (e) => {
-      params.spinPropeller = e.target.checked;
-    });
-
-    function applyPreset(values) {
-      Object.assign(params, values);
-      for (const [k, v] of Object.entries(values)) {
-        const input = document.getElementById(k);
-        if (input) {
-          if (input.type === 'checkbox') input.checked = Boolean(v);
-          else input.value = String(v);
-        }
-        const label = document.getElementById(`val-${k}`);
-        if (label && typeof v === 'number') {
-          label.textContent = Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/\.?0+$/, '');
-        }
+    function getLightingColors() {
+      if (params.lightingMode === 'redAlert') {
+        return { lightHex: 0xff3b30, screenHex: 0xff6b6b, intensity: 1.5 };
       }
-      rebuildSubmarine();
+      if (params.lightingMode === 'sonar') {
+        return { lightHex: 0x22d3ee, screenHex: 0x38bdf8, intensity: 1.5 };
+      }
+      return { lightHex: 0xdbeafe, screenHex: 0x38bdf8, intensity: 1.35 };
     }
-
-    document.getElementById('presetAttack').addEventListener('click', () => {
-      applyPreset({
-        hullLength: 21.0,
-        hullRadius: 1.6,
-        bowSharpness: 0.56,
-        sternTaper: 0.85,
-        radialSegs: 72,
-        sailPos: 2.8,
-        sailHeight: 1.75,
-        sailLength: 3.8,
-        sailPlaneSpan: 1.7,
-        tailFinSpan: 2.4,
-        bladeCount: 7,
-        bladePitch: 30,
-        materialPreset: 'stealth',
-        shroudEnabled: false,
-        mastsEnabled: true,
-      });
-    });
-
-    document.getElementById('presetDeep').addEventListener('click', () => {
-      applyPreset({
-        hullLength: 13.5,
-        hullRadius: 1.85,
-        bowSharpness: 0.78,
-        sternTaper: 0.76,
-        radialSegs: 64,
-        sailPos: 1.4,
-        sailHeight: 1.45,
-        sailLength: 2.4,
-        sailPlaneSpan: 1.4,
-        tailFinSpan: 1.9,
-        bladeCount: 5,
-        bladePitch: 24,
-        materialPreset: 'research',
-        shroudEnabled: true,
-        mastsEnabled: false,
-      });
-    });
 
     function createMaterials() {
       const wf = params.wireframeEnabled;
-      const presets = {
-        stealth: {
-          hullColor: 0x1a2433,
-          accentColor: 0x26354a,
-          metalColor: 0x5c6f87,
-          roughness: 0.68,
-          metalness: 0.25,
-        },
-        ocean: {
-          hullColor: 0x22384d,
-          accentColor: 0x33506b,
-          metalColor: 0x7b93ab,
-          roughness: 0.52,
-          metalness: 0.35,
-        },
-        research: {
-          hullColor: 0xe09f1f,
-          accentColor: 0x1e293b,
-          metalColor: 0x94a3b8,
-          roughness: 0.38,
-          metalness: 0.2,
-        },
-        titanium: {
-          hullColor: 0x8d99a6,
-          accentColor: 0x4a5568,
-          metalColor: 0xcbd5e1,
-          roughness: 0.28,
-          metalness: 0.82,
-        },
-      };
-
-      const p = presets[params.materialPreset] || presets.stealth;
+      const lightCfg = getLightingColors();
+      const isTransparentShell = params.shellMode === 'cutaway';
 
       return {
-        hull: new THREE.MeshStandardMaterial({
-          color: p.hullColor,
-          roughness: p.roughness,
-          metalness: p.metalness,
+        outerShell: new THREE.MeshStandardMaterial({
+          color: 0x1e2d42,
+          roughness: 0.45,
+          metalness: 0.55,
+          transparent: isTransparentShell,
+          opacity: isTransparentShell ? params.shellOpacity : 1.0,
+          side: isTransparentShell ? THREE.DoubleSide : THREE.FrontSide,
+          depthWrite: !isTransparentShell || params.shellOpacity > 0.6,
           wireframe: wf,
         }),
-        accent: new THREE.MeshStandardMaterial({
-          color: p.accentColor,
-          roughness: Math.min(1, p.roughness + 0.08),
-          metalness: Math.max(0, p.metalness - 0.05),
+        pressureRib: new THREE.MeshStandardMaterial({
+          color: 0x2a3b52,
+          roughness: 0.5,
+          metalness: 0.65,
           wireframe: wf,
         }),
-        metal: new THREE.MeshStandardMaterial({
-          color: p.metalColor,
-          roughness: 0.26,
-          metalness: 0.85,
+        deckFloor: new THREE.MeshStandardMaterial({
+          color: 0x1c2430,
+          roughness: 0.75,
+          metalness: 0.3,
           wireframe: wf,
         }),
-        prop: new THREE.MeshStandardMaterial({
-          color: 0xb48a3e,
+        bulkhead: new THREE.MeshStandardMaterial({
+          color: 0x34465e,
+          roughness: 0.48,
+          metalness: 0.55,
+          wireframe: wf,
+        }),
+        consoleBody: new THREE.MeshStandardMaterial({
+          color: 0x233044,
+          roughness: 0.42,
+          metalness: 0.5,
+          wireframe: wf,
+        }),
+        screenGlow: new THREE.MeshStandardMaterial({
+          color: lightCfg.screenHex,
+          emissive: lightCfg.screenHex,
+          emissiveIntensity: 1.25,
+          roughness: 0.2,
+          metalness: 0.1,
+          wireframe: wf,
+        }),
+        chairFabric: new THREE.MeshStandardMaterial({
+          color: 0x1d4ed8,
+          roughness: 0.8,
+          metalness: 0.05,
+          wireframe: wf,
+        }),
+        pipeCoolant: new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          roughness: 0.3,
+          metalness: 0.75,
+          wireframe: wf,
+        }),
+        pipeSteam: new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          roughness: 0.32,
+          metalness: 0.75,
+          wireframe: wf,
+        }),
+        pipeHydraulics: new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          roughness: 0.32,
+          metalness: 0.75,
+          wireframe: wf,
+        }),
+        machinerySteel: new THREE.MeshStandardMaterial({
+          color: 0x64748b,
           roughness: 0.32,
           metalness: 0.85,
           wireframe: wf,
         }),
-        deck: new THREE.MeshStandardMaterial({
-          color: 0x111722,
-          roughness: 0.85,
-          metalness: 0.15,
+        lampFixture: new THREE.MeshStandardMaterial({
+          color: lightCfg.lightHex,
+          emissive: lightCfg.lightHex,
+          emissiveIntensity: 1.4,
+          roughness: 0.2,
           wireframe: wf,
         }),
       };
     }
 
-    // Lofted 船体ジオメトリ生成（+X を艦首、-X を艦尾とする）
-    function buildHullGeometry(length, baseRadius, bowSharpness, sternTaper, radialSegs, axialSegs = 80) {
+    // 艦体プロファイル半径（+X: 艦首, -X: 艦尾）
+    function getHullRadiusAt(x, length, baseRadius) {
+      const s = x / (length * 0.5); // -1 .. +1
+      if (s >= 0) {
+        return Math.max(0.15, baseRadius * Math.pow(Math.max(0, 1 - Math.pow(s, 2.1)), 0.48));
+      }
+      return Math.max(0.18, baseRadius * Math.pow(Math.max(0.08, 1 - Math.pow(Math.abs(s), 1.45)), 0.52));
+    }
+
+    // 船体（ソリッド / カットアウェイ / 上半分非表示）生成
+    function buildHullMesh(length, baseRadius, mode, mat, radialSegs = 64, axialSegs = 72) {
       const positions = [];
       const uvs = [];
       const indices = [];
       const halfL = length * 0.5;
 
+      // カットアウェイ時は右舷側（+Z）の上部〜側面を切り欠く
+      const thetaStart = mode === 'openTop' ? Math.PI * 0.5 : 0;
+      const thetaEnd = mode === 'openTop' ? Math.PI * 1.5 : Math.PI * 2;
+
       for (let i = 0; i <= axialSegs; i++) {
-        const u = i / axialSegs; // 0 (stern) -> 1 (bow)
-        const s = u * 2 - 1;     // -1 (stern) -> +1 (bow)
-        const x = s * halfL;
-
-        // 滑らかな涙滴型プロファイル
-        let rScale = 1.0;
-        if (s >= 0) {
-          const t = s; // 0..1 towards bow
-          rScale = Math.pow(Math.max(0, 1 - Math.pow(t, 1.0 + bowSharpness * 1.4)), 0.52);
-        } else {
-          const t = Math.abs(s); // 0..1 towards stern
-          rScale = Math.pow(Math.max(0.06, 1 - Math.pow(t, 1.35)), sternTaper * 0.65);
-        }
-
-        const r = Math.max(0.04, baseRadius * rScale);
-        // わずかなキール・デッキの楕円味
-        const ry = r * 1.04;
-        const rz = r * 0.98;
+        const u = i / axialSegs;
+        const x = (u * 2 - 1) * halfL;
+        const r = getHullRadiusAt(x, length, baseRadius);
 
         for (let j = 0; j <= radialSegs; j++) {
           const v = j / radialSegs;
-          const theta = v * Math.PI * 2;
-          const y = Math.sin(theta) * ry;
-          const z = Math.cos(theta) * rz;
+          let theta = THREE.MathUtils.lerp(thetaStart, thetaEnd, v);
 
+          // カットアウェイモードでは手前（+Z, sin(theta)>0 & y>-0.1）を半透明または切り欠き
+          if (mode === 'cutaway') {
+            // 角度全体を回し、不透明度マテリアルで内装を見せる
+          }
+
+          const y = Math.sin(theta) * r;
+          const z = Math.cos(theta) * r;
           positions.push(x, y, z);
           uvs.push(u, v);
         }
@@ -746,9 +669,8 @@
           const b = (i + 1) * stride + j;
           const c = (i + 1) * stride + (j + 1);
           const d = i * stride + (j + 1);
-
-          indices.push(a, b, d);
-          indices.push(b, c, d);
+          indices.push(a, d, b);
+          indices.push(b, d, c);
         }
       }
 
@@ -757,423 +679,314 @@
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(indices);
       geo.computeVertexNormals();
-      return geo;
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'PressureHull';
+      mesh.castShadow = mode === 'solid';
+      mesh.receiveShadow = true;
+      return { geo, mesh };
     }
 
-    // 流線型翼断面（NACA風）押し出しジオメトリ
-    function buildAirfoilFinGeometry(span, chordRoot, chordTip, thickness, sweepX) {
-      const shape = new THREE.Shape();
-      const steps = 24;
-      const upper = [];
-      const lower = [];
+    // 操縦・ソナーコンソール1台生成
+    function buildConsoleUnit(mats, trackGeo, idx) {
+      const unit = new THREE.Group();
+      unit.name = `ControlConsole_${idx + 1}`;
 
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps; // 0 (leading edge) -> 1 (trailing edge)
-        const x = (t - 0.35) * chordRoot;
-        const yt = 5 * thickness * (
-          0.2969 * Math.sqrt(t) -
-          0.1260 * t -
-          0.3516 * t * t +
-          0.2843 * t * t * t -
-          0.1015 * t * t * t * t
-        );
-        upper.push(new THREE.Vector2(x, yt));
-        lower.unshift(new THREE.Vector2(x, -yt));
+      const deskGeo = trackGeo(new THREE.BoxGeometry(0.72, 0.78, 0.85));
+      const desk = new THREE.Mesh(deskGeo, mats.consoleBody);
+      desk.position.set(0, 0.39, 0);
+      desk.castShadow = true;
+      desk.receiveShadow = true;
+      unit.add(desk);
+
+      const hoodGeo = trackGeo(new THREE.BoxGeometry(0.28, 0.36, 0.76));
+      const hood = new THREE.Mesh(hoodGeo, mats.consoleBody);
+      hood.position.set(-0.18, 0.92, 0);
+      hood.rotation.z = 0.22;
+      hood.castShadow = true;
+      unit.add(hood);
+
+      const screenGeo = trackGeo(new THREE.BoxGeometry(0.03, 0.24, 0.31));
+      for (const sz of [-0.18, 0.18]) {
+        const scr = new THREE.Mesh(screenGeo, mats.screenGlow);
+        scr.position.set(-0.04, 0.94, sz);
+        scr.rotation.z = 0.22;
+        unit.add(scr);
       }
 
-      const pts = [...upper, ...lower];
-      shape.moveTo(pts[0].x, pts[0].y);
-      for (let k = 1; k < pts.length; k++) {
-        shape.lineTo(pts[k].x, pts[k].y);
-      }
-      shape.closePath();
+      // 座席チェア
+      const seatGeo = trackGeo(new THREE.BoxGeometry(0.46, 0.08, 0.46));
+      const seat = new THREE.Mesh(seatGeo, mats.chairFabric);
+      seat.position.set(0.55, 0.46, 0);
+      unit.add(seat);
 
-      const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
-        depth: span,
-        bevelEnabled: true,
-        bevelSegments: 3,
-        steps: 1,
-        bevelSize: Math.min(0.03, thickness * 0.15),
-        bevelThickness: Math.min(0.03, thickness * 0.15),
-      });
+      const backGeo = trackGeo(new THREE.BoxGeometry(0.08, 0.5, 0.44));
+      const back = new THREE.Mesh(backGeo, mats.chairFabric);
+      back.position.set(0.76, 0.72, 0);
+      unit.add(back);
 
-      // スパン方向を +Y に向け、先端テーパーと後退角を適用
-      extrudeGeo.rotateX(-Math.PI / 2);
-      const pos = extrudeGeo.attributes.position;
-      const tipScale = Math.max(0.35, chordTip / Math.max(0.1, chordRoot));
+      const legGeo = trackGeo(new THREE.CylinderGeometry(0.05, 0.07, 0.46, 12));
+      const leg = new THREE.Mesh(legGeo, mats.machinerySteel);
+      leg.position.set(0.55, 0.23, 0);
+      unit.add(leg);
 
-      for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i);
-        const hRatio = THREE.MathUtils.clamp(y / Math.max(0.001, span), 0, 1);
-        const scale = THREE.MathUtils.lerp(1.0, tipScale, hRatio);
-        const centerX = -0.35 * chordRoot;
-        const dx = (pos.getX(i) - centerX) * scale + centerX - sweepX * hRatio;
-        const dz = pos.getZ(i) * scale;
-        pos.setXYZ(i, dx, y, dz);
-      }
-
-      extrudeGeo.computeVertexNormals();
-      return extrudeGeo;
+      return unit;
     }
 
-    // 歪曲スキュー・スクリューブレード生成
-    function buildPropellerBladeGeometry(radius, pitchDeg, bladeIndex, totalBlades) {
-      const bladeShape = new THREE.Shape();
-      bladeShape.moveTo(0, -0.14);
-      bladeShape.quadraticCurveTo(radius * 0.55, -0.34, radius, -0.06);
-      bladeShape.quadraticCurveTo(radius * 0.62, 0.28, 0, 0.14);
-      bladeShape.closePath();
-
-      const geo = new THREE.ExtrudeGeometry(bladeShape, {
-        depth: 0.045,
-        bevelEnabled: true,
-        bevelSegments: 2,
-        steps: 1,
-        bevelSize: 0.012,
-        bevelThickness: 0.012,
-      });
-
-      // ブレード根元を原点とし、半径方向（+X）に伸ばし、捻りを加える
-      const pos = geo.attributes.position;
-      const pitchRad = THREE.MathUtils.degToRad(pitchDeg);
-
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        const z = pos.getZ(i);
-        const rRatio = THREE.MathUtils.clamp(x / Math.max(0.01, radius), 0, 1);
-        const twist = pitchRad * (0.4 + 0.6 * rRatio);
-        const skewZ = z - 0.18 * radius * Math.pow(rRatio, 1.5);
-
-        // Y軸回りに捻って推進ピッチを作る
-        const cosT = Math.cos(twist);
-        const sinT = Math.sin(twist);
-        const ny = y * cosT - skewZ * sinT;
-        const nz = y * sinT + skewZ * cosT;
-        pos.setXYZ(i, x, ny, nz);
-      }
-
-      geo.computeVertexNormals();
-
-      const holder = new THREE.Group();
-      const mesh = new THREE.Mesh(geo);
-      holder.add(mesh);
-      holder.rotation.x = (Math.PI * 2 * bladeIndex) / totalBlades;
-      return { geo, holder };
-    }
-
-    let submarineRoot = null;
-    let propellerGroup = null;
-    const disposableGeometries = [];
-    const disposableMaterials = [];
+    let subRoot = null;
+    const geos = [];
+    const matsList = [];
 
     function trackGeo(g) {
-      disposableGeometries.push(g);
+      geos.push(g);
       return g;
     }
-
     function trackMat(m) {
-      disposableMaterials.push(m);
+      matsList.push(m);
       return m;
     }
 
-    function clearSubmarine() {
-      if (submarineRoot) {
-        scene.remove(submarineRoot);
-        submarineRoot = null;
-      }
-      propellerGroup = null;
-      while (disposableGeometries.length) {
-        disposableGeometries.pop().dispose();
-      }
-      while (disposableMaterials.length) {
-        disposableMaterials.pop().dispose();
+    function clearLights() {
+      while (interiorLights.length) {
+        const l = interiorLights.pop();
+        scene.remove(l);
       }
     }
 
-    function rebuildSubmarine() {
-      clearSubmarine();
+    function clearSceneObjects() {
+      if (subRoot) {
+        scene.remove(subRoot);
+        subRoot = null;
+      }
+      clearLights();
+      while (geos.length) geos.pop().dispose();
+      while (matsList.length) matsList.pop().dispose();
+    }
+
+    function rebuildSubmarineInterior() {
+      clearSceneObjects();
 
       const mats = createMaterials();
       Object.values(mats).forEach((m) => trackMat(m));
 
       const root = new THREE.Group();
-      root.name = 'SubmarineModel';
+      root.name = 'SubmarineInteriorAssembly';
 
-      const hullGroup = new THREE.Group();
-      hullGroup.name = 'HullAssembly';
+      const L = params.hullLength;
+      const R = params.hullRadius;
+      const floorY = -R * 0.42;
 
-      // 1. メイン船体
-      const hullGeo = trackGeo(
-        buildHullGeometry(
-          params.hullLength,
-          params.hullRadius,
-          params.bowSharpness,
-          params.sternTaper,
-          params.radialSegs,
-          84
-        )
+      // 1. 耐圧殻外殻
+      const { geo: hullGeo, mesh: hullMesh } = buildHullMesh(
+        L,
+        R,
+        params.shellMode,
+        mats.outerShell,
+        64,
+        72
       );
-      const hullMesh = new THREE.Mesh(hullGeo, mats.hull);
-      hullMesh.name = 'MainHull';
-      hullMesh.castShadow = true;
-      hullMesh.receiveShadow = true;
-      hullGroup.add(hullMesh);
+      trackGeo(hullGeo);
+      root.add(hullMesh);
 
-      // 2. 船体補強リング・バラスト隔壁ライン
-      const ringCount = 7;
-      for (let i = 1; i <= ringCount; i++) {
-        const t = i / (ringCount + 1); // 0..1
-        const x = THREE.MathUtils.lerp(-params.hullLength * 0.36, params.hullLength * 0.34, t);
-        const s = x / (params.hullLength * 0.5);
-        const rScale = s >= 0
-          ? Math.pow(Math.max(0.1, 1 - Math.pow(s, 1.0 + params.bowSharpness * 1.4)), 0.52)
-          : Math.pow(Math.max(0.1, 1 - Math.pow(Math.abs(s), 1.35)), params.sternTaper * 0.65);
-        const r = params.hullRadius * rScale * 1.012;
-
-        const torusGeo = trackGeo(new THREE.TorusGeometry(r, 0.022, 12, params.radialSegs));
-        torusGeo.rotateY(Math.PI / 2);
-        const ringMesh = new THREE.Mesh(torusGeo, mats.accent);
-        ringMesh.name = `HullFrameRing_${i}`;
-        ringMesh.position.set(x, 0, 0);
-        ringMesh.scale.set(1, 1.04, 0.98);
-        ringMesh.castShadow = true;
-        hullGroup.add(ringMesh);
-      }
-
-      // 3. 上甲板ウォークウェイ
-      const deckLen = params.hullLength * 0.56;
-      const deckGeo = trackGeo(new THREE.BoxGeometry(deckLen, 0.04, params.hullRadius * 0.52));
-      const deckMesh = new THREE.Mesh(deckGeo, mats.deck);
-      deckMesh.name = 'UpperDeckWalkway';
-      deckMesh.position.set(0.3, params.hullRadius * 1.01, 0);
+      // 2. 内装フロアデッキ（中央通路・司令室・機関室床）
+      const deckLen = L * 0.78;
+      const deckWidth = R * 1.45;
+      const deckGeo = trackGeo(new THREE.BoxGeometry(deckLen, 0.08, deckWidth));
+      const deckMesh = new THREE.Mesh(deckGeo, mats.deckFloor);
+      deckMesh.name = 'MainDeckFloor';
+      deckMesh.position.set(0, floorY, 0);
       deckMesh.receiveShadow = true;
-      hullGroup.add(deckMesh);
+      root.add(deckMesh);
 
-      // 4. ハッチ（サービスハッチ）
-      const hatchGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.3, 0.08, 24));
-      for (const hx of [params.hullLength * 0.24, -params.hullLength * 0.22]) {
-        const hatch = new THREE.Mesh(hatchGeo, mats.metal);
-        hatch.name = `DeckHatch_${hx > 0 ? 'Fwd' : 'Aft'}`;
-        hatch.position.set(hx, params.hullRadius * 1.02, 0);
-        hatch.castShadow = true;
-        hullGroup.add(hatch);
+      // 3. 円形リブフレーム（耐圧補強肋骨）
+      const ribCount = params.ribCount;
+      for (let i = 0; i < ribCount; i++) {
+        const t = (i + 0.5) / ribCount;
+        const x = THREE.MathUtils.lerp(-L * 0.42, L * 0.42, t);
+        const rInner = Math.max(0.2, getHullRadiusAt(x, L, R) - 0.03);
+        const ribGeo = trackGeo(new THREE.TorusGeometry(rInner, 0.045, 12, 48));
+        ribGeo.rotateY(Math.PI / 2);
+        const rib = new THREE.Mesh(ribGeo, mats.pressureRib);
+        rib.name = `PressureRib_${i + 1}`;
+        rib.position.set(x, 0, 0);
+        rib.castShadow = true;
+        root.add(rib);
       }
 
-      root.add(hullGroup);
-
-      // 5. セイル（司令塔）
-      const sailGroup = new THREE.Group();
-      sailGroup.name = 'SailAssembly';
-
-      const sailTopY = params.hullRadius * 0.92;
-      const sailShape = new THREE.Shape();
-      const halfSL = params.sailLength * 0.5;
-      sailShape.moveTo(-halfSL, 0);
-      sailShape.quadraticCurveTo(-halfSL * 0.2, 0.16, halfSL * 0.65, 0.12);
-      sailShape.quadraticCurveTo(halfSL * 1.05, 0, halfSL * 0.65, -0.12);
-      sailShape.quadraticCurveTo(-halfSL * 0.2, -0.16, -halfSL, 0);
-
-      const sailGeo = trackGeo(
-        new THREE.ExtrudeGeometry(sailShape, {
-          depth: params.sailHeight,
-          bevelEnabled: true,
-          bevelSegments: 4,
-          steps: 1,
-          bevelSize: 0.06,
-          bevelThickness: 0.08,
-        })
-      );
-      sailGeo.rotateX(-Math.PI / 2);
-
-      // セイル頂部をわずかに絞り込み
-      const sPos = sailGeo.attributes.position;
-      for (let i = 0; i < sPos.count; i++) {
-        const y = sPos.getY(i);
-        const hRatio = THREE.MathUtils.clamp(y / Math.max(0.01, params.sailHeight), 0, 1);
-        const taper = THREE.MathUtils.lerp(1.0, 0.78, Math.pow(hRatio, 1.3));
-        const x = sPos.getX(i);
-        const z = sPos.getZ(i) * taper;
-        sPos.setXYZ(i, x, y, z);
-      }
-      sailGeo.computeVertexNormals();
-
-      const sailMesh = new THREE.Mesh(sailGeo, mats.hull);
-      sailMesh.name = 'SailTower';
-      sailMesh.position.set(params.sailPos, sailTopY, 0);
-      sailMesh.castShadow = true;
-      sailMesh.receiveShadow = true;
-      sailGroup.add(sailMesh);
-
-      // セイル潜舵（左右）
-      const planeSpan = params.sailPlaneSpan;
-      const planeChordRoot = params.sailLength * 0.36;
-      const planeChordTip = planeChordRoot * 0.58;
-      const sailPlaneGeo = trackGeo(
-        buildAirfoilFinGeometry(planeSpan, planeChordRoot, planeChordTip, 0.09, planeChordRoot * 0.2)
-      );
-
-      const portPlane = new THREE.Mesh(sailPlaneGeo, mats.accent);
-      portPlane.name = 'SailPlane_Port';
-      portPlane.rotation.x = Math.PI / 2;
-      portPlane.position.set(params.sailPos + 0.15, sailTopY + params.sailHeight * 0.68, -0.12);
-      portPlane.castShadow = true;
-      sailGroup.add(portPlane);
-
-      const stbdPlane = new THREE.Mesh(sailPlaneGeo, mats.accent);
-      stbdPlane.name = 'SailPlane_Starboard';
-      stbdPlane.rotation.x = -Math.PI / 2;
-      stbdPlane.position.set(params.sailPos + 0.15, sailTopY + params.sailHeight * 0.68, 0.12);
-      stbdPlane.castShadow = true;
-      sailGroup.add(stbdPlane);
-
-      // 潜望鏡・マスト類
-      if (params.mastsEnabled) {
-        const mastConfigs = [
-          { dx: 0.25, dz: 0.0, h: 1.35, r: 0.045, name: 'PeriscopeMast' },
-          { dx: -0.35, dz: 0.04, h: 1.05, r: 0.038, name: 'RadarMast' },
-          { dx: -0.75, dz: -0.04, h: 0.85, r: 0.03, name: 'CommsMast' },
+      // 4. 水密隔壁＆円形ハッチ（区画仕切り）
+      if (params.showBulkheads) {
+        const bulkheadPositions = [
+          { x: L * 0.25, name: 'Bulkhead_Fwd_Control' },
+          { x: -L * 0.14, name: 'Bulkhead_Aft_Engine' },
         ];
 
-        mastConfigs.forEach((m) => {
-          const mastGeo = trackGeo(new THREE.CylinderGeometry(m.r * 0.85, m.r, m.h, 16));
-          const mast = new THREE.Mesh(mastGeo, mats.metal);
-          mast.name = m.name;
-          mast.position.set(
-            params.sailPos + m.dx,
-            sailTopY + params.sailHeight + m.h * 0.45,
-            m.dz
-          );
-          mast.castShadow = true;
-          sailGroup.add(mast);
+        bulkheadPositions.forEach((bh) => {
+          const rBh = getHullRadiusAt(bh.x, L, R) - 0.04;
+          const bhGroup = new THREE.Group();
+          bhGroup.name = bh.name;
+          bhGroup.position.set(bh.x, 0, 0);
 
-          const headGeo = trackGeo(new THREE.CylinderGeometry(m.r * 1.4, m.r * 1.4, 0.12, 16));
-          const head = new THREE.Mesh(headGeo, mats.accent);
-          head.name = `${m.name}_Head`;
-          head.position.set(
-            params.sailPos + m.dx,
-            sailTopY + params.sailHeight + m.h * 0.9,
-            m.dz
-          );
-          sailGroup.add(head);
+          // 隔壁壁面（中央通路幅の開口部を残した左右パネル）
+          const sideWidth = Math.max(0.3, (rBh * 1.6 - 1.1) * 0.5);
+          const panelGeo = trackGeo(new THREE.BoxGeometry(0.12, rBh * 1.55, sideWidth));
+
+          const leftPanel = new THREE.Mesh(panelGeo, mats.bulkhead);
+          leftPanel.position.set(0, 0.1, -(0.55 + sideWidth * 0.5));
+          leftPanel.castShadow = true;
+          leftPanel.receiveShadow = true;
+          bhGroup.add(leftPanel);
+
+          const rightPanel = new THREE.Mesh(panelGeo, mats.bulkhead);
+          rightPanel.position.set(0, 0.1, 0.55 + sideWidth * 0.5);
+          rightPanel.castShadow = true;
+          rightPanel.receiveShadow = true;
+          bhGroup.add(rightPanel);
+
+          // 水密円形ハッチ枠＆扉
+          const hatchFrameGeo = trackGeo(new THREE.TorusGeometry(0.54, 0.05, 14, 32));
+          hatchFrameGeo.rotateY(Math.PI / 2);
+          const hatchFrame = new THREE.Mesh(hatchFrameGeo, mats.machinerySteel);
+          hatchFrame.position.set(0, floorY + 0.72, 0);
+          bhGroup.add(hatchFrame);
+
+          const hatchDoorGeo = trackGeo(new THREE.CylinderGeometry(0.48, 0.48, 0.07, 28));
+          hatchDoorGeo.rotateZ(Math.PI / 2);
+          const hatchDoor = new THREE.Mesh(hatchDoorGeo, mats.bulkhead);
+          hatchDoor.position.set(0.06, floorY + 0.72, 0.28);
+          hatchDoor.rotation.y = 0.45;
+          bhGroup.add(hatchDoor);
+
+          root.add(bhGroup);
         });
       }
 
-      root.add(sailGroup);
+      // 5. 司令室（コントロールルーム）コンソール群＆作戦テーブル
+      const controlGroup = new THREE.Group();
+      controlGroup.name = 'ControlRoom';
+      const ctrlCenterX = L * 0.06;
 
-      // 6. 船尾コントロールフィン（十字配置）
-      const tailGroup = new THREE.Group();
-      tailGroup.name = 'TailControlSurfaces';
-
-      const sternX = -params.hullLength * 0.42;
-      const finSpan = params.tailFinSpan;
-      const finChordRoot = params.hullLength * 0.11;
-      const finChordTip = finChordRoot * 0.55;
-      const finGeo = trackGeo(
-        buildAirfoilFinGeometry(finSpan, finChordRoot, finChordTip, 0.08, finChordRoot * 0.35)
-      );
-
-      // 上下垂直舵（ラダー）
-      const topFin = new THREE.Mesh(finGeo, mats.accent);
-      topFin.name = 'TailFin_Top';
-      topFin.position.set(sternX, params.hullRadius * 0.35, 0);
-      topFin.castShadow = true;
-      tailGroup.add(topFin);
-
-      const bottomFin = new THREE.Mesh(finGeo, mats.accent);
-      bottomFin.name = 'TailFin_Bottom';
-      bottomFin.rotation.x = Math.PI;
-      bottomFin.position.set(sternX, -params.hullRadius * 0.35, 0);
-      bottomFin.castShadow = true;
-      tailGroup.add(bottomFin);
-
-      // 左右水平舵（ダイブプレーン）
-      const portFin = new THREE.Mesh(finGeo, mats.accent);
-      portFin.name = 'TailFin_Port';
-      portFin.rotation.x = Math.PI / 2;
-      portFin.position.set(sternX, 0, -params.hullRadius * 0.35);
-      portFin.castShadow = true;
-      tailGroup.add(portFin);
-
-      const stbdFin = new THREE.Mesh(finGeo, mats.accent);
-      stbdFin.name = 'TailFin_Starboard';
-      stbdFin.rotation.x = -Math.PI / 2;
-      stbdFin.position.set(sternX, 0, params.hullRadius * 0.35);
-      stbdFin.castShadow = true;
-      tailGroup.add(stbdFin);
-
-      root.add(tailGroup);
-
-      // 7. スクリュー推進器（-X 艦尾端）
-      const propAssembly = new THREE.Group();
-      propAssembly.name = 'PropulsionAssembly';
-      const propX = -params.hullLength * 0.505;
-      propAssembly.position.set(propX, 0, 0);
-
-      const hubRadius = params.hullRadius * 0.14;
-      const hubGeo = trackGeo(new THREE.CylinderGeometry(hubRadius * 0.65, hubRadius, hubRadius * 2.2, 24));
-      hubGeo.rotateZ(Math.PI / 2);
-
-      propellerGroup = new THREE.Group();
-      propellerGroup.name = 'PropellerRotor';
-
-      const hubMesh = new THREE.Mesh(hubGeo, mats.prop);
-      hubMesh.name = 'PropellerHub';
-      hubMesh.castShadow = true;
-      propellerGroup.add(hubMesh);
-
-      const bladeRadius = params.hullRadius * 0.62;
-      for (let b = 0; b < params.bladeCount; b++) {
-        const { geo, holder } = buildPropellerBladeGeometry(
-          bladeRadius,
-          params.bladePitch,
-          b,
-          params.bladeCount
-        );
-        trackGeo(geo);
-        const bladeMesh = holder.children[0];
-        bladeMesh.material = mats.prop;
-        bladeMesh.name = `PropellerBlade_${b + 1}`;
-        bladeMesh.castShadow = true;
-        propellerGroup.add(holder);
+      const rows = params.consoleRows;
+      for (let r = 0; r < rows; r++) {
+        const zOffset = THREE.MathUtils.lerp(-0.95, 0.95, rows === 1 ? 0.5 : r / (rows - 1));
+        const unit = buildConsoleUnit(mats, trackGeo, r);
+        unit.position.set(ctrlCenterX + 0.45, floorY + 0.04, zOffset);
+        controlGroup.add(unit);
       }
 
-      propAssembly.add(propellerGroup);
+      // 中央作戦チャートテーブル（ホログラム/マップ表示面）
+      const tableBaseGeo = trackGeo(new THREE.BoxGeometry(1.5, 0.76, 0.9));
+      const tableBase = new THREE.Mesh(tableBaseGeo, mats.consoleBody);
+      tableBase.position.set(ctrlCenterX - 0.75, floorY + 0.42, 0);
+      tableBase.castShadow = true;
+      controlGroup.add(tableBase);
 
-      if (params.shroudEnabled) {
-        const shroudRadius = bladeRadius + hubRadius * 0.95;
-        const shroudGeo = trackGeo(
-          new THREE.CylinderGeometry(shroudRadius * 0.96, shroudRadius, params.hullLength * 0.08, params.radialSegs, 1, true)
-        );
-        shroudGeo.rotateZ(Math.PI / 2);
-        const shroudMat = trackMat(
-          new THREE.MeshStandardMaterial({
-            color: mats.accent.color,
-            roughness: mats.accent.roughness,
-            metalness: mats.accent.metalness,
-            side: THREE.DoubleSide,
-            wireframe: params.wireframeEnabled,
-          })
-        );
-        const shroudMesh = new THREE.Mesh(shroudGeo, shroudMat);
-        shroudMesh.name = 'PropellerShroud';
-        shroudMesh.castShadow = true;
-        propAssembly.add(shroudMesh);
+      const mapScreenGeo = trackGeo(new THREE.BoxGeometry(1.32, 0.03, 0.74));
+      const mapScreen = new THREE.Mesh(mapScreenGeo, mats.screenGlow);
+      mapScreen.position.set(ctrlCenterX - 0.75, floorY + 0.81, 0);
+      controlGroup.add(mapScreen);
+
+      root.add(controlGroup);
+
+      // 6. 艦首側：魚雷発射管・ラック
+      const fwdGroup = new THREE.Group();
+      fwdGroup.name = 'ForwardTorpedoBay';
+      const fwdX = L * 0.34;
+
+      for (let tIdx = 0; tIdx < 4; tIdx++) {
+        const ty = floorY + 0.45 + (tIdx % 2) * 0.55;
+        const tz = tIdx < 2 ? -0.62 : 0.62;
+        const tubeGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 24));
+        tubeGeo.rotateZ(Math.PI / 2);
+        const tube = new THREE.Mesh(tubeGeo, mats.machinerySteel);
+        tube.position.set(fwdX, ty, tz);
+        tube.castShadow = true;
+        fwdGroup.add(tube);
+      }
+      root.add(fwdGroup);
+
+      // 7. 艦尾側：機関室（タービン・圧力タンク・減速ギア）
+      if (params.showMachinery) {
+        const engGroup = new THREE.Group();
+        engGroup.name = 'EngineRoomMachinery';
+        const engX = -L * 0.28;
+
+        // 主タービン・圧力タンク
+        for (const zSign of [-1, 1]) {
+          const tankGeo = trackGeo(new THREE.CylinderGeometry(0.42, 0.42, 2.6, 28));
+          tankGeo.rotateZ(Math.PI / 2);
+          const tank = new THREE.Mesh(tankGeo, mats.machinerySteel);
+          tank.position.set(engX, floorY + 0.55, zSign * 0.65);
+          tank.castShadow = true;
+          engGroup.add(tank);
+        }
+
+        // プロペラシャフト軸
+        const shaftGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.11, L * 0.36, 20));
+        shaftGeo.rotateZ(Math.PI / 2);
+        const shaft = new THREE.Mesh(shaftGeo, mats.machinerySteel);
+        shaft.position.set(-L * 0.34, floorY + 0.35, 0);
+        engGroup.add(shaft);
+
+        root.add(engGroup);
       }
 
-      root.add(propAssembly);
+      // 8. 天井配管＆艦内照明
+      if (params.showPipes) {
+        const pipeGroup = new THREE.Group();
+        pipeGroup.name = 'OverheadPiping';
+        const pipeConfigs = [
+          { y: R * 0.62, z: -0.45, r: 0.055, mat: mats.pipeCoolant },
+          { y: R * 0.66, z: -0.28, r: 0.045, mat: mats.pipeSteam },
+          { y: R * 0.60, z: 0.42, r: 0.05, mat: mats.pipeHydraulics },
+        ];
+
+        pipeConfigs.forEach((pc, idx) => {
+          const curvePts = [];
+          const segs = 16;
+          for (let s = 0; s <= segs; s++) {
+            const u = s / segs;
+            const px = THREE.MathUtils.lerp(-L * 0.38, L * 0.38, u);
+            const rLim = getHullRadiusAt(px, L, R) * 0.66;
+            const py = Math.min(pc.y, rLim);
+            curvePts.push(new THREE.Vector3(px, py, pc.z));
+          }
+          const curve = new THREE.CatmullRomCurve3(curvePts);
+          const tubeGeo = trackGeo(new THREE.TubeGeometry(curve, 32, pc.r, 12, false));
+          const pipeMesh = new THREE.Mesh(tubeGeo, pc.mat);
+          pipeMesh.name = `PipeLine_${idx + 1}`;
+          pipeGroup.add(pipeMesh);
+        });
+
+        root.add(pipeGroup);
+      }
+
+      // 艦内照明バー＆ポイントライト
+      const lightCfg = getLightingColors();
+      const lampPositions = [-L * 0.25, 0, L * 0.22];
+      lampPositions.forEach((lx, idx) => {
+        const ly = Math.min(R * 0.58, getHullRadiusAt(lx, L, R) * 0.62);
+        const lampGeo = trackGeo(new THREE.BoxGeometry(0.9, 0.05, 0.14));
+        const lampMesh = new THREE.Mesh(lampGeo, mats.lampFixture);
+        lampMesh.name = `InteriorLamp_${idx + 1}`;
+        lampMesh.position.set(lx, ly, 0);
+        root.add(lampMesh);
+
+        const ptLight = new THREE.PointLight(lightCfg.lightHex, lightCfg.intensity, 9, 1.5);
+        ptLight.position.set(lx, ly - 0.18, 0);
+        scene.add(ptLight);
+        interiorLights.push(ptLight);
+      });
 
       scene.add(root);
-      submarineRoot = root;
-
+      subRoot = root;
       updateMeshStats();
     }
 
     function updateMeshStats() {
       let verts = 0;
       let tris = 0;
-      if (!submarineRoot) return;
-      submarineRoot.traverse((obj) => {
+      if (!subRoot) return;
+      subRoot.traverse((obj) => {
         if (obj.isMesh && obj.geometry) {
           const g = obj.geometry;
           const pos = g.attributes.position;
@@ -1185,29 +998,27 @@
       statsEl.textContent = `頂点: ${verts.toLocaleString()} | 面: ${Math.round(tris).toLocaleString()}`;
     }
 
-    // GLB エクスポート処理
     const exporter = new GLTFExporter();
     document.getElementById('exportGlbBtn').addEventListener('click', () => {
-      if (!submarineRoot) return;
-      toastEl.textContent = 'GLB を生成中...';
+      if (!subRoot) return;
+      toastEl.textContent = '内装 GLB を生成中...';
 
-      // 一時的にスクリュー回転角を基準に戻して書き出す場合もそのままでも可
       exporter.parse(
-        submarineRoot,
+        subRoot,
         (result) => {
           if (result instanceof ArrayBuffer) {
             const blob = new Blob([result], { type: 'model/gltf-binary' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'submarine_model.glb';
+            a.download = 'submarine_interior.glb';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
 
             const kb = (result.byteLength / 1024).toFixed(1);
-            toastEl.textContent = `書き出し完了: submarine_model.glb (${kb} KB)`;
+            toastEl.textContent = `書き出し完了: submarine_interior.glb (${kb} KB)`;
           }
         },
         (err) => {
@@ -1224,17 +1035,10 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    rebuildSubmarine();
+    rebuildSubmarineInterior();
 
-    const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
-      const dt = clock.getDelta();
-
-      if (params.spinPropeller && propellerGroup) {
-        propellerGroup.rotation.x += dt * 4.5;
-      }
-
       controls.update();
       renderer.render(scene, camera);
     }
